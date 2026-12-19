@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Sparkle
 import SwiftUI
 
 @main
@@ -17,6 +18,8 @@ enum ConnorsApp {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let control = ControlCenter()
+    let updaterController = SPUStandardUpdaterController(
+        startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     private var oauth: OAuthStore?
     private var gateway: MCPGateway?
     private var cancellables: Set<AnyCancellable> = []
@@ -294,6 +297,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(copy)
         }
 
+        let updates = NSMenuItem(
+            title: "Check for Updates…",
+            action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+            keyEquivalent: "")
+        updates.target = updaterController
+        menu.addItem(updates)
+
         menu.addItem(.separator())
 
         let takeover = NSMenuItem(
@@ -381,6 +391,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keyEquivalent: "")
         about.target = target
         appMenu.addItem(about)
+        let checkForUpdates = NSMenuItem(
+            title: "Check for Updates…",
+            action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+            keyEquivalent: "")
+        checkForUpdates.target = target.updaterController
+        appMenu.addItem(checkForUpdates)
         appMenu.addItem(.separator())
         let hide = NSMenuItem(
             title: "Hide \(AppInfo.displayName)", action: #selector(NSApplication.hide(_:)),
