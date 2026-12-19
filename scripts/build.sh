@@ -15,10 +15,11 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 # Prefer a stable signing identity so macOS keeps TCC grants (Accessibility, Screen
 # Recording) across rebuilds instead of treating each ad-hoc build as a new app.
-IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
-if [ -z "$IDENTITY" ]; then
-    IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: .*\)"/\1/p' | head -1)"
+IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Developer ID Application: ' | head -1)"
+if [ -z "$IDENTITY_LINE" ]; then
+    IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Apple Development: ' | head -1)"
 fi
+IDENTITY="$(printf '%s\n' "$IDENTITY_LINE" | awk '{print $2}')"
 if [ -n "$IDENTITY" ]; then
     codesign --force --sign "$IDENTITY" --timestamp=none "$APP"
 else
