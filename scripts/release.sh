@@ -33,10 +33,24 @@ if [ -z "$IDENTITY" ]; then
     exit 1
 fi
 
+# Notarization auth, in order of preference: App Store Connect API key, Apple ID +
+# app-specific password (used by CI; store-credentials crashes on GitHub runners),
+# otherwise the local keychain profile.
+if [ -n "${NOTARIZE_API_KEY_PATH:-}" ]; then
+    AUTH_ARGS=(-k "$NOTARIZE_API_KEY_PATH" -d "${NOTARIZE_API_KEY_ID:?set NOTARIZE_API_KEY_ID}")
+    if [ -n "${NOTARIZE_API_KEY_ISSUER:-}" ]; then
+        AUTH_ARGS+=(-i "$NOTARIZE_API_KEY_ISSUER")
+    fi
+elif [ -n "${NOTARIZE_APPLE_ID:-}" ]; then
+    AUTH_ARGS=(--apple-id "$NOTARIZE_APPLE_ID" --team-id "${NOTARIZE_TEAM_ID:?set NOTARIZE_TEAM_ID}" --password "${NOTARIZE_PASSWORD:?set NOTARIZE_PASSWORD}")
+else
+    AUTH_ARGS=(-p "$PROFILE")
+fi
+
 DMG="$DIST/$DMG_NAME"
 ./scripts/make_dmg.sh "$APP" "$DMG"
 codesign --force --sign "$IDENTITY" --timestamp "$DMG"
-xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
+xcrun notarytool submit "$DMG" "${AUTH_ARGS[@]}" --wait
 xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"

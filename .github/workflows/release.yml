@@ -100,27 +100,17 @@ jobs:
           rm -f "$RUNNER_TEMP/certificate.p12"
           security find-identity -v -p codesigning "$KEYCHAIN"
 
-      - name: Configure notarytool profile
+      - name: Prepare notarization credentials
         env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APP_SPECIFIC_PASSWORD: ${{ secrets.APP_SPECIFIC_PASSWORD }}
           NOTARIZE_API_KEY_BASE64: ${{ secrets.NOTARIZE_API_KEY_BASE64 }}
-          NOTARIZE_API_KEY_ID: ${{ secrets.NOTARIZE_API_KEY_ID }}
-          NOTARIZE_API_KEY_ISSUER: ${{ secrets.NOTARIZE_API_KEY_ISSUER }}
         run: |
           set -euo pipefail
+          # store-credentials traps on current GitHub macOS runners, so scripts/notarize.sh
+          # and scripts/release.sh authenticate submit directly from these env vars.
           if [ -n "${NOTARIZE_API_KEY_BASE64:-}" ]; then
-            printf '%s' "$NOTARIZE_API_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/notary_api_key.json"
-            xcrun notarytool store-credentials "$NOTARY_PROFILE" \
-              --api-key "$RUNNER_TEMP/notary_api_key.json" \
-              --api-key-id "$NOTARIZE_API_KEY_ID" \
-              --api-key-issuer "$NOTARIZE_API_KEY_ISSUER"
-            rm -f "$RUNNER_TEMP/notary_api_key.json"
-          else
-            xcrun notarytool store-credentials "$NOTARY_PROFILE" \
-              --apple-id "$APPLE_ID" \
-              --team-id "$TEAM_ID" \
-              --password "$APP_SPECIFIC_PASSWORD"
+            umask 077
+            printf '%s' "$NOTARIZE_API_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/notary_api_key.p8"
+            echo "NOTARIZE_API_KEY_PATH=$RUNNER_TEMP/notary_api_key.p8" >> "$GITHUB_ENV"
           fi
 
       - name: Prepare Sparkle EdDSA key
@@ -153,6 +143,11 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.version }}
           APP_BUILD: ${{ steps.version.outputs.build }}
           DRY_RUN: ${{ inputs.dry_run }}
+          NOTARIZE_APPLE_ID: ${{ secrets.APPLE_ID }}
+          NOTARIZE_TEAM_ID: ${{ env.TEAM_ID }}
+          NOTARIZE_PASSWORD: ${{ secrets.APP_SPECIFIC_PASSWORD }}
+          NOTARIZE_API_KEY_ID: ${{ secrets.NOTARIZE_API_KEY_ID }}
+          NOTARIZE_API_KEY_ISSUER: ${{ secrets.NOTARIZE_API_KEY_ISSUER }}
         run: |
           if [ "${DRY_RUN:-}" = "true" ]; then
             ./scripts/release.sh
@@ -180,3 +175,4 @@ jobs:
             security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
           fi
           rm -f "$RUNNER_TEMP/sparkle_ed_private_key.pem" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary_api_key.p8" 2>/dev/null || true
