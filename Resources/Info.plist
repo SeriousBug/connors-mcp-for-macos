@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Connor's MCP for MacOS</string>
+	<key>CFBundleExecutable</key>
+	<string>Connors</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.bgenc.connors</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Connor's MCP for MacOS</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Connor's MCP for MacOS captures screenshots of apps and your screen so an approved AI agent can see what it is doing.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Connor's MCP for MacOS may ask other apps to perform actions on behalf of an AI agent you have approved.</string>
+</dict>
+</plist>
