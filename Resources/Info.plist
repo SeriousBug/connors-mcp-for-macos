@@ -8,6 +8,8 @@
 	<string>Connor's MCP for MacOS</string>
 	<key>CFBundleExecutable</key>
 	<string>Connors</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.bgenc.connors</string>
 	<key>CFBundleInfoDictionaryVersion</key>

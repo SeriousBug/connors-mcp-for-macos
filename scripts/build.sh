@@ -12,6 +12,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 BIN="$(swift build -c release --show-bin-path)/Connors"
 cp "$BIN" "$APP/Contents/MacOS/Connors"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 # Prefer a stable signing identity so macOS keeps TCC grants (Accessibility, Screen
 # Recording) across rebuilds instead of treating each ad-hoc build as a new app.
