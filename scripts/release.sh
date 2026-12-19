@@ -17,12 +17,29 @@ BUILD="${APP_BUILD:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resour
 REPO="${GITHUB_REPO:-SeriousBug/connors-mcp-for-macos}"
 TAG="v$VERSION"
 ARCHIVE_NAME="Connors-MCP-$VERSION.zip"
+DMG_NAME="Connors-MCP-$VERSION.dmg"
+PROFILE="${NOTARY_PROFILE:-connors-notary}"
 APP="build/Connor's MCP for MacOS.app"
 DIST="dist"
 UPDATES="$DIST/updates"
 
 APP_VERSION="$VERSION" APP_BUILD="$BUILD" ./scripts/build.sh --distribution
 ./scripts/notarize.sh "$APP"
+
+IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Developer ID Application: ' | head -1)"
+IDENTITY="$(printf '%s\n' "$IDENTITY_LINE" | awk '{print $2}')"
+if [ -z "$IDENTITY" ]; then
+    echo "A Developer ID Application signing identity is required to sign the DMG." >&2
+    exit 1
+fi
+
+DMG="$DIST/$DMG_NAME"
+./scripts/make_dmg.sh "$APP" "$DMG"
+codesign --force --sign "$IDENTITY" --timestamp "$DMG"
+xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
+xcrun stapler staple "$DMG"
+xcrun stapler validate "$DMG"
+spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 
 SPARKLE_BIN="$(find .build/artifacts -path '*/Sparkle/bin/generate_appcast' -print -quit | xargs dirname)"
 if [ -z "$SPARKLE_BIN" ] || [ ! -x "$SPARKLE_BIN/generate_appcast" ]; then
@@ -45,11 +62,12 @@ cp "$ARCHIVE" "$UPDATES/$ARCHIVE_NAME"
 echo
 echo "Release artifacts:"
 echo "  $ARCHIVE"
+echo "  $DMG"
 echo "  $UPDATES/appcast.xml"
 
 if [ "$PUBLISH" = 1 ]; then
     shopt -s nullglob
-    assets=("$UPDATES"/*.zip "$UPDATES"/*.delta "$UPDATES"/appcast.xml)
+    assets=("$UPDATES"/*.zip "$UPDATES"/*.delta "$UPDATES"/appcast.xml "$DMG")
     if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
         gh release create "$TAG" "${assets[@]}" \
             --repo "$REPO" \

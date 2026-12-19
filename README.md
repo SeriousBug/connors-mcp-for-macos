@@ -36,13 +36,13 @@ xcrun notarytool store-credentials connors-notary \
   --password "<app-specific password>"
 ```
 
-Then create a signed, hardened-runtime, notarized, stapled release and generate the Sparkle appcast:
+Then create a signed, hardened-runtime, notarized, stapled release, a notarized installer DMG, and the Sparkle appcast:
 
 ```sh
 ./scripts/release.sh
 ```
 
-Artifacts are written to `dist/` (the notarized app zip and `dist/updates/appcast.xml`). To also create or update the GitHub release (tag `v<version>`) and upload the zip, deltas, and appcast:
+Artifacts are written to `dist/` (the notarized app zip, notarized `Connors-MCP-<version>.dmg`, and `dist/updates/appcast.xml`). To also create or update the GitHub release (tag `v<version>`) and upload the zip, DMG, deltas, and appcast:
 
 ```sh
 ./scripts/release.sh --publish
