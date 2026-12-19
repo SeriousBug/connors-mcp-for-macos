@@ -54,9 +54,17 @@ rm -f "$ARCHIVE"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
 cp "$ARCHIVE" "$UPDATES/$ARCHIVE_NAME"
 
+# By default generate_appcast reads the EdDSA private key from the login keychain.
+# Set SPARKLE_PRIVATE_KEY_FILE to a PEM key file instead (used by CI, see .github/workflows/release.yml).
+SPARKLE_ARGS=()
+if [ -n "${SPARKLE_PRIVATE_KEY_FILE:-}" ]; then
+    SPARKLE_ARGS+=("--ed-key-file" "$SPARKLE_PRIVATE_KEY_FILE")
+fi
+
 "$SPARKLE_BIN/generate_appcast" \
     --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" \
     --link "https://github.com/$REPO" \
+    "${SPARKLE_ARGS[@]+"${SPARKLE_ARGS[@]}"}" \
     "$UPDATES"
 
 echo

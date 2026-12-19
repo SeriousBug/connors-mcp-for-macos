@@ -48,7 +48,45 @@ Artifacts are written to `dist/` (the notarized app zip, notarized `Connors-MCP-
 ./scripts/release.sh --publish
 ```
 
-Bump `CFBundleShortVersionString` / `CFBundleVersion` in `Resources/Info.plist` (or pass `APP_VERSION=… APP_BUILD=…`) for each release. `scripts/release.sh` uses the Sparkle EdDSA key stored in your login keychain by Sparkle's `generate_keys` tool; the matching public key is embedded in `Resources/Info.plist` as `SUPublicEDKey`.
+Bump `CFBundleShortVersionString` / `CFBundleVersion` in `Resources/Info.plist` (or pass `APP_VERSION=… APP_BUILD=…`) for each release. `scripts/release.sh` uses the Sparkle EdDSA key stored in your login keychain by Sparkle's `generate_keys` tool; the matching public key is embedded in `Resources/Info.plist` as `SUPublicEDKey`. Set `SPARKLE_PRIVATE_KEY_FILE=<path-to-PEM>` to sign with a key file instead of the keychain (this is what CI does).
+
+## GitHub Actions
+
+- **CI** (`.github/workflows/ci.yml`): builds and tests on every push to `main` and on pull requests. CI builds are ad-hoc signed (no Developer ID) and are not notarized.
+- **Release** (`.github/workflows/release.yml`): builds, signs with Developer ID, notarizes, staples, builds the DMG, generates the signed Sparkle appcast, and publishes a GitHub release with the zip, DMG, deltas, and `appcast.xml` as assets.
+
+Trigger a release either by pushing a tag matching the Info.plist version:
+
+```sh
+git tag v0.1.1 && git push origin v0.1.1
+```
+
+or manually via **Actions → Release → Run workflow** (optionally with `dry_run` checked to build and notarize without publishing). Manual runs publish whatever version is currently in `Resources/Info.plist` and create the tag for you.
+
+The release job requires these repository secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | What it is |
+| --- | --- |
+| `CODESIGN_CERTIFICATE_BASE64` | Base64 of a `.p12` containing your **Developer ID Application** certificate and private key |
+| `CODESIGN_CERTIFICATE_PASSWORD` | Password protecting that `.p12` |
+| `APPLE_ID` | Your Apple ID email |
+| `APP_SPECIFIC_PASSWORD` | App-specific password for notarization (Apple ID → Sign-In and Security) |
+| `SPARKLE_PRIVATE_KEY_BASE64` | Base64 of your Sparkle EdDSA private key PEM (the key matching `SUPublicEDKey`) |
+
+To produce the two base64 values on your Mac:
+
+```sh
+# 1. Export a Developer ID .p12 from Keychain Access (right-click the Developer ID
+#    Application certificate under "My Certificates" → Export), then:
+base64 -i "Developer ID Application (your name).p12" | pbcopy
+
+# 2. Export the Sparkle EdDSA private key:
+.build/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle_ed_private_key.pem
+base64 -i sparkle_ed_private_key.pem | pbcopy
+rm sparkle_ed_private_key.pem
+```
+
+Optional: instead of `APPLE_ID` / `APP_SPECIFIC_PASSWORD`, you can use an App Store Connect API key for notarization by setting `NOTARIZE_API_KEY_BASE64` (base64 of the `.p8` key), `NOTARIZE_API_KEY_ID`, and `NOTARIZE_API_KEY_ISSUER`.
 
 ## Updates
 

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Resolve dependencies
+        run: swift package resolve
+
+      - name: Build
+        run: swift build -c release --product Connors
+
+      - name: Test
+        run: swift test
+
+      - name: Package app bundle (development mode, ad-hoc signed on CI)
+        run: ./scripts/build.sh
+
+      - name: Verify bundle signature
+        run: codesign --verify --deep --strict --verbose=2 "build/Connor's MCP for MacOS.app"
