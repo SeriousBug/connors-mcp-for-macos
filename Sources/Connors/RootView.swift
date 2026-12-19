@@ -111,13 +111,11 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: "cursorarrow.rays")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(OverlayPalette.attention)
-                    .frame(width: 34, height: 34)
-                    .background(
-                        OverlayPalette.attention.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(AppInfo.displayName)
                         .font(.system(size: 13, weight: .semibold))
