@@ -621,6 +621,7 @@ final class GatewayHTTPHandler: ChannelInboundHandler, @unchecked Sendable {
                 nonisolated(unsafe) let context = context
                 task = Task {
                     await self.write(response, version: head.version, method: head.method, context: context)
+                    guard !Task.isCancelled else { return }
                     context.eventLoop.execute { context.close(promise: nil) }
                 }
                 return
@@ -656,30 +657,39 @@ final class GatewayHTTPHandler: ChannelInboundHandler, @unchecked Sendable {
             status: HTTPResponseStatus(statusCode: response.statusCode),
             headers: HTTPHeaders(response.headers.map { ($0.key, $0.value) }))
 
-        let send: @Sendable (HTTPServerResponsePart) async throws -> Void = { part in
-            try await context.eventLoop.flatSubmit {
-                context.writeAndFlush(self.wrapOutboundOut(part))
-            }.get()
+        // Schedule writes without a completion promise: the gateway may stop
+        // while a response is streaming, and NIO crashes on any promise submitted
+        // to a shut-down event loop. Dropped tasks are harmless once the channel
+        // is closed.
+        let send: @Sendable (HTTPServerResponsePart) -> Void = { part in
+            guard !Task.isCancelled else { return }
+            nonisolated(unsafe) let handler = self
+            context.eventLoop.execute {
+                context.writeAndFlush(handler.wrapOutboundOut(part), promise: nil)
+            }
         }
         do {
-            try await send(.head(responseHead))
+            send(.head(responseHead))
             if method != .HEAD {
                 switch response.body {
                 case .empty:
                     break
                 case .data(let data):
-                    try await send(.body(.byteBuffer(ByteBuffer(bytes: data))))
+                    send(.body(.byteBuffer(ByteBuffer(bytes: data))))
                 case .stream(let events):
                     for try await chunk in events {
-                        try await send(.body(.byteBuffer(ByteBuffer(bytes: chunk))))
+                        guard !Task.isCancelled else { break }
+                        send(.body(.byteBuffer(ByteBuffer(bytes: chunk))))
                     }
                 }
             }
         } catch {
             // The client went away or the stream failed; finish the response below.
         }
-        context.eventLoop.execute {
-            context.writeAndFlush(self.wrapOutboundOut(.end(nil)), promise: nil)
+        if !Task.isCancelled {
+            context.eventLoop.execute {
+                context.writeAndFlush(self.wrapOutboundOut(.end(nil)), promise: nil)
+            }
         }
     }
 }

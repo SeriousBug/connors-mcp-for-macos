@@ -295,13 +295,15 @@ struct GatewayIntegrationTests {
             let session = URLSession(configuration: .ephemeral)
 
             // Discovery documents.
-            let health = try await session.data(from: URL(string: "\(base)/health")!)
-            #expect((health.response as? HTTPURLResponse)?.statusCode == 200)
+            // Destructure URLSession results positionally: some SDK versions label
+            // the (Data, URLResponse) tuple and some do not.
+            let (_, healthResponse) = try await session.data(from: URL(string: "\(base)/health")!)
+            #expect((healthResponse as? HTTPURLResponse)?.statusCode == 200)
 
-            let prm = try await session.data(
+            let (prmData, _) = try await session.data(
                 from: URL(string: "\(base)/.well-known/oauth-protected-resource")!)
             let prmObject = try #require(
-                JSONSerialization.jsonObject(with: prm.data) as? [String: Any])
+                JSONSerialization.jsonObject(with: prmData) as? [String: Any])
             #expect(prmObject["resource"] as? String == "\(base)/mcp")
 
             // Unauthenticated MCP request gets a Bearer challenge.
@@ -314,9 +316,9 @@ struct GatewayIntegrationTests {
                 """
                 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}
                 """.utf8)
-            let challenge = try await session.data(for: challengeRequest)
-            #expect((challenge.response as? HTTPURLResponse)?.statusCode == 401)
-            let wwwAuth = (challenge.response as? HTTPURLResponse)?
+            let (_, challengeResponse) = try await session.data(for: challengeRequest)
+            #expect((challengeResponse as? HTTPURLResponse)?.statusCode == 401)
+            let wwwAuth = (challengeResponse as? HTTPURLResponse)?
                 .value(forHTTPHeaderField: "WWW-Authenticate") ?? ""
             #expect(wwwAuth.contains("resource_metadata="))
 
@@ -330,10 +332,10 @@ struct GatewayIntegrationTests {
                 "redirect_uris": [redirectURI],
                 "token_endpoint_auth_method": "none",
             ])
-            let register = try await session.data(for: registerRequest)
-            #expect((register.response as? HTTPURLResponse)?.statusCode == 201)
+            let (registerData, registerResponse) = try await session.data(for: registerRequest)
+            #expect((registerResponse as? HTTPURLResponse)?.statusCode == 201)
             let registration = try #require(
-                JSONSerialization.jsonObject(with: register.data) as? [String: Any])
+                JSONSerialization.jsonObject(with: registerData) as? [String: Any])
             let clientID = try #require(registration["client_id"] as? String)
 
             // Authorization request; the presenter auto-approves.
@@ -349,9 +351,9 @@ struct GatewayIntegrationTests {
                 URLQueryItem(name: "code_challenge_method", value: "S256"),
                 URLQueryItem(name: "resource", value: "\(base)/mcp"),
             ]
-            let authorize = try await session.data(
+            let (_, authorizeResult) = try await session.data(
                 for: URLRequest(url: components.url!), delegate: NoRedirectDelegate())
-            let authorizeResponse = try #require(authorize.response as? HTTPURLResponse)
+            let authorizeResponse = try #require(authorizeResult as? HTTPURLResponse)
             #expect(authorizeResponse.statusCode == 302)
             let location = try #require(authorizeResponse.value(forHTTPHeaderField: "Location"))
             let redirect = try #require(URL(string: location))
@@ -370,10 +372,10 @@ struct GatewayIntegrationTests {
                 "client_id": clientID,
                 "code_verifier": verifier,
             ])
-            let tokenResponse = try await session.data(for: tokenRequest)
-            #expect((tokenResponse.response as? HTTPURLResponse)?.statusCode == 200)
+            let (tokenData, tokenResponse) = try await session.data(for: tokenRequest)
+            #expect((tokenResponse as? HTTPURLResponse)?.statusCode == 200)
             let tokenObject = try #require(
-                JSONSerialization.jsonObject(with: tokenResponse.data) as? [String: Any])
+                JSONSerialization.jsonObject(with: tokenData) as? [String: Any])
             let accessToken = try #require(tokenObject["access_token"] as? String)
             #expect(tokenObject["token_type"] as? String == "Bearer")
 
