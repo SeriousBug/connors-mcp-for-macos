@@ -43,6 +43,7 @@ struct TakeoverMark: Identifiable, Equatable {
 final class OverlayModel {
     var ghosts: [UUID: Ghost] = [:]
     var takeover: TakeoverMark?
+    var stopShortcut: String = EmergencyShortcut.defaultShortcut.displayString
 }
 
 /// Shows the user what an agent is about to do: a mock cursor that travels to the target,
@@ -155,6 +156,10 @@ final class ActionOverlay {
         for screen in NSScreen.screens {
             panel(for: screen).orderFrontRegardless()
         }
+    }
+
+    func setStopShortcut(_ shortcut: String) {
+        model.stopShortcut = shortcut
     }
 
     func setTakeoverPaused(_ paused: Bool) {
@@ -345,7 +350,7 @@ struct OverlayView: View {
                 GhostView(ghost: ghost, showsName: several)
             }
             if let takeover = model.takeover {
-                TakeoverView(takeover: takeover)
+                TakeoverView(takeover: takeover, stopShortcut: model.stopShortcut)
                     .transition(.opacity)
             }
         }
@@ -356,6 +361,7 @@ struct OverlayView: View {
 
 private struct TakeoverView: View {
     var takeover: TakeoverMark
+    var stopShortcut: String
 
     private var who: String {
         takeover.name.isEmpty ? "An agent" : "“\(takeover.name)”"
@@ -382,7 +388,7 @@ private struct TakeoverView: View {
                             Text("\(who) is controlling your Mac")
                         }
                         .font(.system(size: 15, weight: .semibold))
-                        Text("Move the mouse or press a key to pause · Hold Esc for 1 second to stop")
+                        Text("Move the mouse or press a key to pause · Press \(stopShortcut) to stop")
                             .font(.system(size: 13))
                             .opacity(0.92)
                     }

@@ -65,7 +65,7 @@ enum ComputerPermission: String, CaseIterable, Identifiable, Sendable {
         case .screenRecording:
             return "Takes screenshots of approved apps and your screen during computer use."
         case .inputMonitoring:
-            return "Notices when you use your mouse or keyboard during takeover, and watches for holding Esc."
+            return "Notices when you use your mouse or keyboard during takeover, and listens for your stop-all-control shortcut."
         }
     }
 
@@ -225,12 +225,14 @@ struct TakeoverConsentPrompt {
     let id: UUID
     let clientName: String
     let reason: String
+    let stopShortcut: String
 }
 
 struct PausePrompt {
     let id: UUID
     let clientName: String
     let reason: String
+    let stopShortcut: String
 }
 
 enum PauseDecision {
@@ -242,9 +244,14 @@ enum PauseDecision {
 
 enum SettingsKey {
     static let port = "connors.port"
+    static let portDefaultMigration = "connors.portDefaultMigration"
     static let actionDelay = "connors.actionDelay"
+    static let emergencyShortcut = "connors.emergencyShortcut"
 
-    static let defaultPort = 8765
+    /// The old default, migrated to `defaultPort` once so existing installs move off the
+    /// round port that other software tends to use.
+    static let legacyDefaultPort = 8765
+    static let defaultPort = 11891
     static let defaultActionDelay = 0.3
     static let minimumActionDelay = 0.1
     static let maximumActionDelay = 2.0

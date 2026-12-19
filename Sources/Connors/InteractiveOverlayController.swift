@@ -441,8 +441,8 @@ struct TakeoverConsentOverlayView: View {
                     "Move the mouse, click, type, or scroll at any time to pause it. \(AppInfo.displayName) will ask whether to stop or keep going."
                 )
                 bullet(
-                    "escape",
-                    "Hold Esc for 1 second to cut off all computer control immediately."
+                    "keyboard",
+                    "Press \(prompt.stopShortcut) to cut off all computer control immediately."
                 )
                 bullet(
                     "menubar.rectangle",
@@ -512,7 +512,7 @@ struct PausePromptView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.primary.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Keep going lets it continue from where it left off. Stop ends this takeover.")
+                Text("Keep going lets it continue from where it left off. Stop ends this takeover. Press \(prompt.stopShortcut) to cut off all computer control immediately.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

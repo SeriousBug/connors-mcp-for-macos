@@ -38,6 +38,7 @@ final class ControlCenter: ObservableObject {
     @Published private(set) var pendingAuthorizations: [PendingAuthorization] = []
     @Published private(set) var actionDelay: Double = SettingsKey.defaultActionDelay
     @Published private(set) var port: Int = SettingsKey.defaultPort
+    @Published private(set) var emergencyShortcut: EmergencyShortcut = .defaultShortcut
 
     var onNeedsAttention: (() -> Void)?
 
@@ -74,15 +75,33 @@ final class ControlCenter: ObservableObject {
     // MARK: Init
 
     init() {
-        let savedPort = UserDefaults.standard.integer(forKey: SettingsKey.port)
-        port = savedPort > 0 ? savedPort : SettingsKey.defaultPort
-        let savedDelay = UserDefaults.standard.double(forKey: SettingsKey.actionDelay)
+        let defaults = UserDefaults.standard
+        let savedPort = defaults.integer(forKey: SettingsKey.port)
+        if !defaults.bool(forKey: SettingsKey.portDefaultMigration) {
+            if savedPort == SettingsKey.legacyDefaultPort {
+                port = SettingsKey.defaultPort
+                defaults.set(port, forKey: SettingsKey.port)
+            } else {
+                port = savedPort > 0 ? savedPort : SettingsKey.defaultPort
+            }
+            defaults.set(true, forKey: SettingsKey.portDefaultMigration)
+        } else {
+            port = savedPort > 0 ? savedPort : SettingsKey.defaultPort
+        }
+        let savedDelay = defaults.double(forKey: SettingsKey.actionDelay)
         actionDelay =
             savedDelay > 0
             ? min(
                 max(savedDelay, SettingsKey.minimumActionDelay), SettingsKey.maximumActionDelay)
             : SettingsKey.defaultActionDelay
+        if let savedShortcut = defaults.data(forKey: SettingsKey.emergencyShortcut),
+            let decoded = try? JSONDecoder().decode(EmergencyShortcut.self, from: savedShortcut)
+        {
+            emergencyShortcut = decoded
+        }
+        overlay.setStopShortcut(emergencyShortcut.displayString)
         inputMonitor = InputMonitor(
+            shortcut: emergencyShortcut,
             onUserInput: { [weak self] reason in self?.userInputDetected(reason) },
             onEmergencyStop: { [weak self] in self?.emergencyStop() })
     }
@@ -104,6 +123,15 @@ final class ControlCenter: ObservableObject {
     func notePortChosen(_ port: Int) {
         self.port = port
         UserDefaults.standard.set(port, forKey: SettingsKey.port)
+    }
+
+    func updateEmergencyShortcut(_ shortcut: EmergencyShortcut) {
+        emergencyShortcut = shortcut
+        inputMonitor.updateShortcut(shortcut)
+        overlay.setStopShortcut(shortcut.displayString)
+        if let data = try? JSONEncoder().encode(shortcut) {
+            UserDefaults.standard.set(data, forKey: SettingsKey.emergencyShortcut)
+        }
     }
 
     func startMonitoring() {
@@ -388,7 +416,7 @@ final class ControlCenter: ObservableObject {
         }
         lines.append("Action delay: \(String(format: "%.2f", actionDelay)) seconds.")
         lines.append(
-            "Hold Esc for 1 second cuts off all computer control immediately. The user can also stop from the \(AppInfo.displayName) menu bar item.")
+            "Pressing \(emergencyShortcut.displayString) cuts off all computer control immediately. The user can also stop from the \(AppInfo.displayName) menu bar item.")
         return ControlResult(text: lines.joined(separator: "\n"))
     }
 
@@ -709,7 +737,7 @@ final class ControlCenter: ObservableObject {
             if takeover.isEngaged, takeover.clientID == identity.clientID {
                 return ControlResult(
                     text:
-                        "Computer takeover is already active. Call `stop_computer_use` when finished, and remember the user can pause by using the mouse or keyboard or hold Esc for 1 second to stop."
+                        "Computer takeover is already active. Call `stop_computer_use` when finished, and remember the user can pause by using the mouse or keyboard or press \(emergencyShortcut.displayString) to stop immediately."
                 )
             }
             let why = (reason?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
@@ -883,11 +911,12 @@ final class ControlCenter: ObservableObject {
 
         try require(.accessibility, purpose: "send input to apps and control the computer")
         try require(
-            .inputMonitoring, purpose: "notice your mouse and keyboard and watch for holding Esc")
+            .inputMonitoring,
+            purpose: "notice your mouse and keyboard and listen for your stop shortcut")
         guard inputMonitor.start() else {
             throw ControlError.missingPermission(
                 .inputMonitoring,
-                purpose: "notice your mouse and keyboard and watch for holding Esc")
+                purpose: "notice your mouse and keyboard and listen for your stop shortcut")
         }
 
         let promptID = UUID()
@@ -895,7 +924,8 @@ final class ControlCenter: ObservableObject {
             clientID: identity.clientID, clientName: identity.clientName, reason: reason)
         let approved = await interactive.presentTakeoverConsent(
             TakeoverConsentPrompt(
-                id: promptID, clientName: identity.clientName, reason: reason))
+                id: promptID, clientName: identity.clientName, reason: reason,
+                stopShortcut: emergencyShortcut.displayString))
         if emergencyStopped {
             takeover = .idle
             throw ControlError.emergencyStopped
@@ -930,7 +960,9 @@ final class ControlCenter: ObservableObject {
         takeover = .paused(
             clientID: clientID, clientName: clientName, reason: reason, since: Date())
         overlay.setTakeoverPaused(true)
-        let prompt = PausePrompt(id: UUID(), clientName: clientName, reason: reason)
+        let prompt = PausePrompt(
+            id: UUID(), clientName: clientName, reason: reason,
+            stopShortcut: emergencyShortcut.displayString)
         pausePromptID = prompt.id
         pauseTask = Task { [weak self] in
             guard let self else { return }
@@ -1073,7 +1105,7 @@ final class ControlCenter: ObservableObject {
     }
 
     private var takeoverReminder: String {
-        "The user can pause by moving the mouse, clicking, typing, or scrolling, and hold Esc for 1 second to stop immediately."
+        "The user can pause by moving the mouse, clicking, typing, or scrolling, or press \(emergencyShortcut.displayString) to stop immediately."
     }
 
     private func takeoverNote(wasEngaged: Bool, usedTakeover: Bool) -> String {

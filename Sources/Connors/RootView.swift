@@ -174,7 +174,7 @@ struct SidebarView: View {
                     .tint(.red)
                     .controlSize(.small)
                 }
-                Text("Hold Esc for 1 second anywhere to cut off all computer control immediately.")
+                Text("Press \(control.emergencyShortcut.displayString) anywhere to cut off all computer control immediately.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -417,14 +417,14 @@ struct DashboardView: View {
                 .foregroundStyle(.secondary)
         case .active:
             Text(
-                "Move the mouse, click, type, or scroll to pause it. Hold Esc for 1 second to cut off all computer control immediately."
+                "Move the mouse, click, type, or scroll to pause it. Press \(control.emergencyShortcut.displayString) to cut off all computer control immediately."
             )
             .font(.system(size: 12))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         case .paused:
             Text(
-                "A banner on screen is asking whether to keep going or stop. Nothing happens until you choose. Holding Esc for 1 second still cuts off control immediately."
+                "A banner on screen is asking whether to keep going or stop. Nothing happens until you choose. Pressing \(control.emergencyShortcut.displayString) still cuts off control immediately."
             )
             .font(.system(size: 12))
             .foregroundStyle(.secondary)
@@ -535,8 +535,8 @@ struct DashboardView: View {
                 "Some apps can't be driven by accessibility. Full takeover of the real mouse and keyboard has its own prompt. If you move the mouse or use the keyboard, takeover pauses and asks whether to stop or keep going."
             )
             stepRow(
-                "5", "Hold Esc to cut off",
-                "Hold Esc for 1 second anywhere on your Mac to immediately stop all computer control and revoke app access. You can also use Stop All Computer Control."
+                "5", "Press \(control.emergencyShortcut.displayString) to cut off",
+                "Press \(control.emergencyShortcut.displayString) anywhere on your Mac to immediately stop all computer control and revoke app access. You can also use Stop All Computer Control, and change the shortcut in Settings."
             )
         }
         .card()
@@ -883,7 +883,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header("Settings", "Server, safety timing, permissions, and about.")
+                header("Settings", "Server, safety, permissions, and about.")
 
                 serverSettings
                 safetySettings
@@ -983,7 +983,7 @@ struct SettingsView: View {
 
     private var safetySettings: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Safety timing")
+            Text("Safety")
                 .font(.headline)
             HStack {
                 Text("Delay before actions")
@@ -1008,11 +1008,28 @@ struct SettingsView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             Text(
-                "Before every click, type, key press, scroll, hover, drag, or menu choice, \(AppInfo.displayName) animates the mock cursor to the target and then waits this long. That gives you time to see what is about to happen and press Esc or touch the mouse or keyboard."
+                "Before every click, type, key press, scroll, hover, drag, or menu choice, \(AppInfo.displayName) animates the mock cursor to the target and then waits this long. That gives you time to see what is about to happen and press \(control.emergencyShortcut.displayString) or touch the mouse or keyboard."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Stop all computer control shortcut")
+                        .font(.system(size: 13, weight: .medium))
+                    Text(
+                        "Click the shortcut box, then press the key combination you want. At least one modifier key (⌘, ⌥, ⌃, or ⇧) is required, except for function keys. Works anywhere while Input Monitoring is granted."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                ShortcutRecorderView(
+                    shortcut: control.emergencyShortcut,
+                    onRecord: { control.updateEmergencyShortcut($0) })
+            }
         }
         .card()
     }
@@ -1058,7 +1075,7 @@ struct SettingsView: View {
             Text(verbatim: "\(AppInfo.displayName) \(AppInfo.version)")
                 .font(.system(size: 13, weight: .medium))
             Text(
-                "A local MCP server for controlling your Mac with explicit user approval, visible actions, pausable takeover, and an Esc hold-to-stop kill switch. Computer-use techniques are adapted from Mersu."
+                "A local MCP server for controlling your Mac with explicit user approval, visible actions, pausable takeover, and a configurable stop-all-control shortcut. Computer-use techniques are adapted from Mersu."
             )
             .font(.caption)
             .foregroundStyle(.secondary)

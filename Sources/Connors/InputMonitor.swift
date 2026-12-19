@@ -2,31 +2,35 @@ import CoreGraphics
 import Foundation
 
 /// Notices the user's own mouse and keyboard input. It listens only, and ignores synthetic
-/// events that Connors posts (tagged with `InputEvents.eventTag`). It also watches for Esc
-/// being held for one second to trigger an emergency stop.
+/// events that Connors posts (tagged with `InputEvents.eventTag`). It also watches for the
+/// configurable stop-all-control shortcut (Command-Esc by default) to trigger an emergency stop.
 ///
-/// Adapted from Mersu's InputWatcher, extended with the hold-Esc kill switch.
+/// Adapted from Mersu's InputWatcher, extended with the stop shortcut.
 @MainActor
 final class InputMonitor {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var escTimer: Task<Void, Never>?
-    private var escIsDown = false
-    private var emergencyFired = false
+    private var shortcut: EmergencyShortcut
     private var lastMouseLocation: CGPoint?
 
     private let onUserInput: @MainActor (String) -> Void
     private let onEmergencyStop: @MainActor () -> Void
 
     init(
+        shortcut: EmergencyShortcut = .defaultShortcut,
         onUserInput: @escaping @MainActor (String) -> Void,
         onEmergencyStop: @escaping @MainActor () -> Void
     ) {
+        self.shortcut = shortcut
         self.onUserInput = onUserInput
         self.onEmergencyStop = onEmergencyStop
     }
 
     var isRunning: Bool { tap != nil }
+
+    func updateShortcut(_ shortcut: EmergencyShortcut) {
+        self.shortcut = shortcut
+    }
 
     /// Starts listening. Returns false when macOS does not let Connors listen yet
     /// (the Input Monitoring permission is missing).
@@ -65,8 +69,6 @@ final class InputMonitor {
     }
 
     func stop() {
-        cancelEscTimer()
-        escIsDown = false
         guard let tap else { return }
         CGEvent.tapEnable(tap: tap, enable: false)
         if let source {
@@ -88,28 +90,14 @@ final class InputMonitor {
         case .keyDown:
             let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
             let repeatEvent = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-            if code == 53 {  // Escape
-                if !escIsDown && !repeatEvent {
-                    escIsDown = true
-                    emergencyFired = false
-                    startEscTimer()
-                }
+            if !repeatEvent, shortcut.matches(keyCode: code, flags: event.flags) {
+                onEmergencyStop()
                 return
-            }
-            if escIsDown {
-                // Pressing another key while holding Esc means the user is not just
-                // reaching for the kill switch; cancel the hold.
-                cancelEscTimer()
             }
             onUserInput("pressed a key")
 
         case .keyUp:
-            let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-            if code == 53 {
-                escIsDown = false
-                emergencyFired = false
-                cancelEscTimer()
-            }
+            break
 
         case .flagsChanged:
             onUserInput("pressed a modifier key")
@@ -140,32 +128,5 @@ final class InputMonitor {
         default:
             break
         }
-    }
-
-    // MARK: Hold Esc for one second
-
-    private func startEscTimer() {
-        cancelEscTimer()
-        escTimer = Task { [weak self] in
-            do {
-                try await Task.sleep(for: .seconds(1))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, let self else { return }
-            self.fireEmergencyStop()
-        }
-    }
-
-    private func cancelEscTimer() {
-        escTimer?.cancel()
-        escTimer = nil
-    }
-
-    private func fireEmergencyStop() {
-        guard escIsDown, !emergencyFired else { return }
-        emergencyFired = true
-        escTimer = nil
-        onEmergencyStop()
     }
 }

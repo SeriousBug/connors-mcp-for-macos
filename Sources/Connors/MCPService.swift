@@ -364,7 +364,7 @@ enum MCPService {
                 name: "start_computer_use",
                 title: "Start computer takeover",
                 description:
-                    "Asks the user to approve controlling the real mouse and keyboard anywhere on the Mac. Use this for apps accessibility cannot drive, system UI, or free-form screen coordinates. While active, the user sees a marked screen and you must use the `screen_*` tools. If the user moves the mouse or uses the keyboard, takeover pauses and the user decides whether to keep going or stop. Holding Esc for 1 second cuts it off immediately. Takeover lasts until `stop_computer_use`, the user stops it, or the client disconnects.",
+                    "Asks the user to approve controlling the real mouse and keyboard anywhere on the Mac. Use this for apps accessibility cannot drive, system UI, or free-form screen coordinates. While active, the user sees a marked screen and you must use the `screen_*` tools. If the user moves the mouse or uses the keyboard, takeover pauses and the user decides whether to keep going or stop. The user's configured stop shortcut (Command-Esc by default) cuts it off immediately. Takeover lasts until `stop_computer_use`, the user stops it, or the client disconnects.",
                 inputSchema: schema([
                     "reason": [
                         "type": "string",
