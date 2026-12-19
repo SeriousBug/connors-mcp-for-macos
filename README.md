@@ -63,7 +63,7 @@ git tag v0.1.1 && git push origin v0.1.1
 
 or manually via **Actions → Release → Run workflow** (optionally with `dry_run` checked to build and notarize without publishing). Manual runs publish whatever version is currently in `Resources/Info.plist` and create the tag for you.
 
-The release job requires these repository secrets (**Settings → Secrets and variables → Actions**):
+The release job requires these secrets on the **`release` environment** (Settings → Secrets and variables → Actions → Environments → release):
 
 | Secret | What it is |
 | --- | --- |

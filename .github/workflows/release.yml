@@ -30,7 +30,7 @@ jobs:
       GITHUB_REPO: ${{ github.repository }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check required secrets
         env:
@@ -158,7 +158,7 @@ jobs:
 
       - name: Upload run artifacts
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: dist-${{ steps.version.outputs.tag || 'candidate' }}
           path: |
