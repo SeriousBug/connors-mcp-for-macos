@@ -23,13 +23,14 @@ jobs:
   release:
     name: Build, notarize, publish
     runs-on: macos-26
+    environment: release
     env:
       NOTARY_PROFILE: ci
       TEAM_ID: 63QQLP356Q
       GITHUB_REPO: ${{ github.repository }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check required secrets
         env:
@@ -162,7 +163,7 @@ jobs:
 
       - name: Upload run artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: dist-${{ steps.version.outputs.tag || 'candidate' }}
           path: |
