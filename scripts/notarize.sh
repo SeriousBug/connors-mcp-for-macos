@@ -2,7 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="${1:-build/Connor's MCP for MacOS.app}"
+APP="${1:-}"
+if [ -z "$APP" ]; then
+    APP="build/Connor's MCP for MacOS.app"
+fi
 PROFILE="${NOTARY_PROFILE:-connors-notary}"
 
 if [ ! -d "$APP" ]; then
