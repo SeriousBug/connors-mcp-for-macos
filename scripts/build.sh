@@ -41,9 +41,10 @@ fi
 # Preserve Sparkle's framework symlinks; a copied framework must keep Versions/Current.
 ditto "$SPARKLE_FRAMEWORK" "$APP/Contents/Frameworks/Sparkle.framework"
 
-IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Developer ID Application: ' | head -1)"
+# || true: grep exits 1 when no identity exists (e.g. CI), which would abort the script under pipefail.
+IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Developer ID Application: ' | head -1 || true)"
 if [ -z "$IDENTITY_LINE" ]; then
-    IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Apple Development: ' | head -1)"
+    IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Apple Development: ' | head -1 || true)"
 fi
 IDENTITY="$(printf '%s\n' "$IDENTITY_LINE" | awk '{print $2}')"
 

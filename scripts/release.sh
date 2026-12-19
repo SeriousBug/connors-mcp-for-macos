@@ -26,7 +26,7 @@ UPDATES="$DIST/updates"
 APP_VERSION="$VERSION" APP_BUILD="$BUILD" ./scripts/build.sh --distribution
 ./scripts/notarize.sh "$APP"
 
-IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Developer ID Application: ' | head -1)"
+IDENTITY_LINE="$(security find-identity -v -p codesigning 2>/dev/null | grep '"Developer ID Application: ' | head -1 || true)"
 IDENTITY="$(printf '%s\n' "$IDENTITY_LINE" | awk '{print $2}')"
 if [ -z "$IDENTITY" ]; then
     echo "A Developer ID Application signing identity is required to sign the DMG." >&2
