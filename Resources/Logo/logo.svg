@@ -2,12 +2,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <title>Connor's MCP for MacOS</title>
   <defs>
-    <!-- Rounded-square tile geometry -->
+    <!--
+      Apple's continuous rounded-square (26% corner radius), in a 1024 x 1024 tile space.
+      The art inside #tile is authored in this space, then placed as an 848 px body at
+      (88, 88) on the 1024 px canvas. macOS 26/27 crops that body to the Dock slot and
+      applies this same continuous squircle mask, so the tile matches the system mask
+      instead of having its corners clipped.
+    -->
+    <path id="squircle" d="M 1024 512
+      L 1024 617.01
+      C 1024 734.2 1024 792.8 1004.06 855.87
+      C 978.99 924.74 924.74 978.99 855.87 1004.06
+      C 792.8 1024 734.2 1024 617.01 1024
+      L 406.99 1024
+      C 289.8 1024 231.2 1024 168.13 1004.06
+      C 99.26 978.99 45.01 924.74 19.94 855.87
+      C 0 792.8 0 734.2 0 617.01
+      L 0 406.99
+      C 0 289.8 0 231.2 19.94 168.13
+      C 45.01 99.26 99.26 45.01 168.13 19.94
+      C 231.2 0 289.8 0 406.99 0
+      L 617.01 0
+      C 734.2 0 792.8 0 855.87 19.94
+      C 924.74 45.01 978.99 99.26 1004.06 168.13
+      C 1024 231.2 1024 289.8 1024 406.99 Z"/>
     <clipPath id="tileClip">
-      <rect x="88" y="88" width="848" height="848" rx="188" ry="188"/>
+      <use href="#squircle"/>
     </clipPath>
 
-    <!-- Cursor silhouette: SF Symbol "cursorarrow" proportions, warm glow built around it -->
+    <!-- Cursor silhouette: SF Symbol "cursorarrow" proportions, with a warm glow built around it -->
     <path id="cursor" d="M 335.5 650
       L 337 225
       C 337 199 357 191 375 208
@@ -22,7 +45,7 @@
       C 356 692 335 681 334.5 655 Z"/>
 
     <!-- Filters -->
-    <filter id="tileShadow" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB">
+    <filter id="tileShadow" x="-25%" y="-25%" width="150%" height="165%" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceAlpha" stdDeviation="17" result="blur"/>
       <feOffset in="blur" dx="0" dy="20" result="offset"/>
       <feColorMatrix in="offset" type="matrix"
@@ -45,32 +68,28 @@
     <filter id="blurSoft" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="6"/>
     </filter>
-    <filter id="rimBlurWide" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-      <feGaussianBlur stdDeviation="34"/>
+    <filter id="rimBlurWide" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="41"/>
     </filter>
-    <filter id="rimBlurTight" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-      <feGaussianBlur stdDeviation="7"/>
+    <filter id="rimBlurTight" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="8.5"/>
     </filter>
 
-    <!-- Tile surface -->
-    <radialGradient id="surface" gradientUnits="userSpaceOnUse" cx="450" cy="390" r="700">
-      <stop offset="0" stop-color="#303442"/>
-      <stop offset="0.30" stop-color="#1f222d"/>
-      <stop offset="0.64" stop-color="#12141c"/>
-      <stop offset="1" stop-color="#07080c"/>
+    <!-- Warm charcoal glass surface (matches the original palette) -->
+    <radialGradient id="surface" gradientUnits="userSpaceOnUse" cx="437" cy="365" r="845">
+      <stop offset="0" stop-color="#333744"/>
+      <stop offset="0.30" stop-color="#232631"/>
+      <stop offset="0.64" stop-color="#161820"/>
+      <stop offset="1" stop-color="#0a0b10"/>
     </radialGradient>
-    <linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="150" y1="100" x2="700" y2="760">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.075"/>
+    <linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="75" y1="15" x2="739" y2="811">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.09"/>
       <stop offset="0.42" stop-color="#ffffff" stop-opacity="0.015"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="vignette" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="560">
-      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
-    </radialGradient>
 
     <!-- Luminous rim gradients -->
-    <linearGradient id="rimWarm" gradientUnits="userSpaceOnUse" x1="110" y1="90" x2="860" y2="940">
+    <linearGradient id="rimWarm" gradientUnits="userSpaceOnUse" x1="40" y1="10" x2="980" y2="1014">
       <stop offset="0" stop-color="#fff6df"/>
       <stop offset="0.12" stop-color="#ffd88c"/>
       <stop offset="0.33" stop-color="#ffa82c"/>
@@ -78,33 +97,33 @@
       <stop offset="0.82" stop-color="#ff7900"/>
       <stop offset="1" stop-color="#b84800"/>
     </linearGradient>
-    <linearGradient id="rimGlow" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="930" y2="930">
+    <linearGradient id="rimGlow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024">
       <stop offset="0" stop-color="#ffd88a"/>
       <stop offset="0.25" stop-color="#ff9f1f"/>
       <stop offset="0.6" stop-color="#ff8000"/>
       <stop offset="1" stop-color="#ff6a00"/>
     </linearGradient>
-    <linearGradient id="rimCool" gradientUnits="userSpaceOnUse" x1="560" y1="560" x2="936" y2="936">
+    <linearGradient id="rimCool" gradientUnits="userSpaceOnUse" x1="560" y1="560" x2="1024" y2="1024">
       <stop offset="0" stop-color="#408cff" stop-opacity="0"/>
       <stop offset="0.50" stop-color="#408cff" stop-opacity="0.02"/>
-      <stop offset="0.80" stop-color="#408cff" stop-opacity="0.42"/>
-      <stop offset="1" stop-color="#62a8ff" stop-opacity="0.96"/>
+      <stop offset="0.80" stop-color="#408cff" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#62a8ff" stop-opacity="0.95"/>
     </linearGradient>
 
-    <!-- Halo and ripple behind the cursor -->
-    <radialGradient id="cursorHalo" gradientUnits="userSpaceOnUse" cx="520" cy="520" r="390">
+    <!-- Halo and click ripples behind the cursor -->
+    <radialGradient id="cursorHalo" gradientUnits="userSpaceOnUse" cx="521.5" cy="521.5" r="471">
       <stop offset="0" stop-color="#ff9a1f" stop-opacity="0.42"/>
       <stop offset="0.42" stop-color="#ff7a00" stop-opacity="0.23"/>
       <stop offset="0.78" stop-color="#ff6a00" stop-opacity="0.06"/>
       <stop offset="1" stop-color="#ff6a00" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="rippleOuter" gradientUnits="userSpaceOnUse" x1="230" y1="170" x2="810" y2="850">
+    <linearGradient id="rippleOuter" gradientUnits="userSpaceOnUse" x1="171.5" y1="99" x2="872" y2="920">
       <stop offset="0" stop-color="#ffe2b0" stop-opacity="0.50"/>
       <stop offset="0.42" stop-color="#ff9a28" stop-opacity="0.26"/>
       <stop offset="0.72" stop-color="#ff8400" stop-opacity="0.10"/>
       <stop offset="1" stop-color="#4f9aff" stop-opacity="0.38"/>
     </linearGradient>
-    <linearGradient id="rippleInner" gradientUnits="userSpaceOnUse" x1="260" y1="210" x2="780" y2="820">
+    <linearGradient id="rippleInner" gradientUnits="userSpaceOnUse" x1="208" y1="147" x2="836" y2="884">
       <stop offset="0" stop-color="#fff0d2" stop-opacity="0.40"/>
       <stop offset="0.46" stop-color="#ffb04a" stop-opacity="0.22"/>
       <stop offset="0.74" stop-color="#ff8c00" stop-opacity="0.08"/>
@@ -126,58 +145,62 @@
     </linearGradient>
   </defs>
 
-  <!-- Tile with soft shadow -->
+  <!-- Soft drop shadow behind the 848 px rounded-square body (stays inside the canvas) -->
   <g filter="url(#tileShadow)">
-    <rect x="88" y="88" width="848" height="848" rx="188" ry="188" fill="#0a0b10"/>
+    <use href="#squircle" transform="translate(88 88) scale(0.828125)" fill="#0a0b10"/>
   </g>
 
-  <g clip-path="url(#tileClip)">
-    <!-- Dark neutral glass surface -->
-    <rect x="88" y="88" width="848" height="848" fill="url(#surface)"/>
-    <rect x="88" y="88" width="848" height="848" fill="url(#sheen)"/>
-    <rect x="88" y="88" width="848" height="848" fill="url(#vignette)"/>
+  <!-- 848 px icon body at (88, 88), on the 1024 px canvas -->
+  <g transform="translate(88 88) scale(0.828125)">
+    <g clip-path="url(#tileClip)">
+      <!-- Dark neutral glass surface -->
+      <use href="#squircle" fill="url(#surface)"/>
+      <use href="#squircle" fill="url(#sheen)"/>
 
-    <!-- Inward luminous rim glow (all strokes clipped inside the tile) -->
-    <rect x="98" y="98" width="828" height="828" rx="178" ry="178" fill="none"
-      stroke="url(#rimGlow)" stroke-width="70" opacity="0.44" filter="url(#rimBlurWide)"/>
-    <rect x="100" y="100" width="824" height="824" rx="176" ry="176" fill="none"
-      stroke="url(#rimCool)" stroke-width="68" opacity="0.78" filter="url(#rimBlurWide)"/>
-    <rect x="92" y="92" width="840" height="840" rx="184" ry="184" fill="none"
-      stroke="url(#rimGlow)" stroke-width="18" opacity="0.96" filter="url(#rimBlurTight)"/>
-    <!-- Crisp hot rim line -->
-    <rect x="91.5" y="91.5" width="841" height="841" rx="184.5" ry="184.5" fill="none"
-      stroke="url(#rimWarm)" stroke-width="6"/>
-    <rect x="100.5" y="100.5" width="823" height="823" rx="176" ry="176" fill="none"
-      stroke="url(#rimWarm)" stroke-width="1.6" opacity="0.34"/>
-    <!-- Cool reflection tucked into the lower-right corner -->
-    <rect x="93" y="93" width="838" height="838" rx="183" ry="183" fill="none"
-      stroke="url(#rimCool)" stroke-width="3.6" opacity="0.95"/>
+      <!-- Inward luminous rim glow, clipped to the squircle -->
+      <use href="#squircle" fill="none" stroke="url(#rimGlow)" stroke-width="84.5"
+        opacity="0.44" filter="url(#rimBlurWide)"/>
+      <use href="#squircle" fill="none" stroke="url(#rimCool)" stroke-width="82"
+        opacity="0.76" filter="url(#rimBlurWide)"/>
+      <use href="#squircle" fill="none" stroke="url(#rimGlow)" stroke-width="21.7"
+        opacity="0.96" filter="url(#rimBlurTight)"/>
+      <!-- Crisp hot rim line, inset 8 units so the system mask never clips it -->
+      <use href="#squircle" transform="translate(512 512) scale(0.984375) translate(-512 -512)"
+        fill="none" stroke="url(#rimWarm)" stroke-width="7.25"/>
+      <use href="#squircle" transform="translate(512 512) scale(0.95703125) translate(-512 -512)"
+        fill="none" stroke="url(#rimWarm)" stroke-width="1.95" opacity="0.32"/>
+      <!-- Cool reflection tucked into the lower-right corner -->
+      <use href="#squircle" transform="translate(512 512) scale(0.986328) translate(-512 -512)"
+        fill="none" stroke="url(#rimCool)" stroke-width="4.35" opacity="0.95"/>
 
-    <!-- Click-ripple rings + warm halo behind the cursor -->
-    <circle cx="512" cy="512" r="356" fill="none" stroke="url(#rippleOuter)" stroke-width="2" opacity="0.9"/>
-    <circle cx="512" cy="512" r="300" fill="none" stroke="url(#rippleInner)" stroke-width="2.6" opacity="0.95"/>
-    <circle cx="520" cy="520" r="390" fill="url(#cursorHalo)"/>
+      <!-- Click-ripple rings + warm halo behind the cursor -->
+      <circle cx="512" cy="512" r="430" fill="none" stroke="url(#rippleOuter)" stroke-width="2.4" opacity="0.9"/>
+      <circle cx="512" cy="512" r="362" fill="none" stroke="url(#rippleInner)" stroke-width="3.1" opacity="0.95"/>
+      <circle cx="521.5" cy="521.5" r="471" fill="url(#cursorHalo)"/>
 
-    <!-- Cursor glow -->
-    <g transform="translate(512 512) scale(0.985) translate(-513 -516)">
-      <!-- Wide orange aura, then a tight amber bloom and a white-hot bloom -->
-      <use href="#cursor" fill="#ff7200" opacity="0.85" filter="url(#blurWide)"/>
-      <use href="#cursor" fill="#ffa62e" opacity="0.95" filter="url(#blurMid)"/>
-      <use href="#cursor" fill="#fff1d6" opacity="0.32" filter="url(#blurMid)"/>
+      <!-- Cursor glow. Authored at 1.189x in tile space: on the 848 px body this gives the
+           same standalone proportions as the approved render, and fills the tile cleanly
+           when macOS scales the body into the Dock slot. -->
+      <g transform="translate(512 512) scale(1.189) translate(-513 -516)">
+        <!-- Wide orange aura, then a tight amber bloom and a white-hot bloom -->
+        <use href="#cursor" fill="#ff7200" opacity="0.85" filter="url(#blurWide)"/>
+        <use href="#cursor" fill="#ffa62e" opacity="0.95" filter="url(#blurMid)"/>
+        <use href="#cursor" fill="#fff1d6" opacity="0.32" filter="url(#blurMid)"/>
 
-      <!-- Soft dark lift so the cursor floats above the glass -->
-      <use href="#cursor" transform="translate(8 22)" fill="#000000" opacity="0.55" filter="url(#blurMid)"/>
+        <!-- Soft dark lift so the cursor floats above the glass -->
+        <use href="#cursor" transform="translate(8 22)" fill="#000000" opacity="0.55" filter="url(#blurMid)"/>
 
-      <!-- Orange thickness: the "secondary" cursor layer, catching the glow -->
-      <use href="#cursor" transform="translate(7 11)" fill="url(#arrowEdge)"/>
+        <!-- Orange thickness: the "secondary" cursor layer, catching the glow -->
+        <use href="#cursor" transform="translate(7 11)" fill="url(#arrowEdge)"/>
 
-      <!-- White-hot face with orange neon rim -->
-      <use href="#cursor" fill="url(#arrowWhite)" stroke="url(#arrowEdge)" stroke-width="20"
-        stroke-linejoin="round" paint-order="stroke fill"/>
+        <!-- White-hot face with orange neon rim -->
+        <use href="#cursor" fill="url(#arrowWhite)" stroke="url(#arrowEdge)" stroke-width="20"
+          stroke-linejoin="round" paint-order="stroke fill"/>
 
-      <!-- Inner warm bleed along the inside edge of the white face -->
-      <use href="#cursor" fill="none" stroke="#ffb24d" stroke-width="7"
-        stroke-linejoin="round" opacity="0.38" filter="url(#blurSoft)"/>
+        <!-- Inner warm bleed along the inside edge of the white face -->
+        <use href="#cursor" fill="none" stroke="#ffb24d" stroke-width="7"
+          stroke-linejoin="round" opacity="0.38" filter="url(#blurSoft)"/>
+      </g>
     </g>
   </g>
 </svg>
