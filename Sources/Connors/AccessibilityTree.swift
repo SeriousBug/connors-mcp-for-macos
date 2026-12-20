@@ -41,7 +41,10 @@ struct AccessibilityTree: @unchecked Sendable {
         if builder.truncated {
             builder.lines.append("The tree was cut off after \(maxElements) elements.")
         }
-        return AccessibilityTree(text: builder.lines.joined(separator: "\n"), refs: builder.refs)
+        // Apps show secrets in plain text all the time (API key dialogs, OAuth
+        // consoles, payment forms); never hand them to the agent.
+        let scan = SecretScanner.scan(builder.lines.joined(separator: "\n"))
+        return AccessibilityTree(text: scan.text, refs: builder.refs)
     }
 
     private struct Builder {

@@ -169,7 +169,7 @@ enum MCPService {
                 name: "get_app_state",
                 title: "Read app accessibility tree",
                 description:
-                    "Returns an app's windows as a text accessibility tree. Elements you can act on have refs like `e12`. Take a new snapshot after the app changes; refs last until the next snapshot. Very large trees are truncated at 1500 elements and secure fields are not readable. The first call that names an app asks the user to allow this client access.",
+                    "Returns an app's windows as a text accessibility tree. Elements you can act on have refs like `e12`. Take a new snapshot after the app changes; refs last until the next snapshot. Very large trees are truncated at 1500 elements and secure fields are not readable. Well-known secrets that an app shows in plain text (API keys, tokens, private keys, card numbers, US social security numbers) are replaced with `[hidden: …]` placeholders. The first call that names an app asks the user to allow this client access.",
                 inputSchema: schema(["app": appName], required: ["app"]))
         ) { identity, args in
             let app = try requiredString(args, "app")
