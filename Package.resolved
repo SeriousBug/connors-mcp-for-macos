@@ -1,5 +1,5 @@
 {
-  "originHash" : "5d6bb7df4010f5f215603bf6ab986c8cd73abdb3820059eea0a757995b5faf4e",
+  "originHash" : "a01b89589b7dd153c11b8db711cfe9f928d3066c8659ed6867a2d7fe071e6dd6",
   "pins" : [
     {
       "identity" : "sparkle",
@@ -80,6 +80,15 @@
       "state" : {
         "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
         "version" : "1.9.1"
+      }
+    },
+    {
+      "identity" : "tomlkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/LebJe/TOMLKit.git",
+      "state" : {
+        "revision" : "ec6198d37d495efc6acd4dffbd262cdca7ff9b3f",
+        "version" : "0.6.0"
       }
     },
     {

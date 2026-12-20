@@ -12,7 +12,9 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.65.0"),
-        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0"),
+        // Build-time only, for Tools/SecretPatternsGen; the app itself links nothing from it.
+        .package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.5.0")
     ],
     targets: [
         .executableTarget(
@@ -37,6 +39,16 @@ let package = Package(
             name: "ConnorsTests",
             dependencies: ["Connors"],
             path: "Tests/ConnorsTests",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
+        .executableTarget(
+            name: "SecretPatternsGen",
+            dependencies: [
+                .product(name: "TOMLKit", package: "TOMLKit")
+            ],
+            path: "Tools/SecretPatternsGen",
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
