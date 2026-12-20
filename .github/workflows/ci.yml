@@ -20,6 +20,11 @@ jobs:
       - name: Resolve dependencies
         run: swift package resolve
 
+      - name: Regenerate secret patterns and require the committed copy to be current
+        run: |
+          ./scripts/generate_secret_patterns.sh
+          git diff --exit-code Sources/Connors/SecretPatternsGenerated.swift
+
       - name: Build
         run: swift build -c release --product Connors
 

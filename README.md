@@ -13,6 +13,17 @@ A standalone macOS app that exposes a local MCP server (`cmm-computer-use`) so a
 - App access grants live in memory only and are cleared when the app quits, when you stop the server, or when you revoke them. OAuth connection tokens are persisted so approved clients can reconnect; revoke them under Connections.
 - Full computer takeover (real mouse and keyboard) asks for separate approval. Moving the mouse or pressing a key pauses takeover and asks whether to keep going or stop.
 - Press `⌘Esc` (configurable in Settings) to immediately cut off all computer control, end takeover, and revoke app grants.
+- Accessibility trees are scanned before an agent reads them: well-known secrets shown as plain text (API keys, tokens, and private keys per the GitLeaks ruleset; payment card numbers verified by checksum and brand; US social security numbers verified against SSA numbering rules) are replaced with `[hidden: …]` placeholders, with a summary line listing what was redacted.
+
+## Secret patterns
+
+`Sources/Connors/SecretPatternsGenerated.swift` is generated at build time from the MIT-licensed GitLeaks rule configuration vendored under `vendor/secrets/`, by `Tools/SecretPatternsGen`:
+
+```sh
+./scripts/generate_secret_patterns.sh
+```
+
+The generated file is committed; CI regenerates it and fails if the committed copy is stale. `vendor/secrets/README.md` documents the sources, the licensing decisions (TruffleHog's AGPL rules are deliberately excluded), and the normalization from Go regex syntax to ICU. Card and SSN detection is implemented natively in `Sources/Connors/SecretScanner.swift`. See `Tests/ConnorsTests/SecretScannerTests.swift` for the behavior contract.
 
 ## Build
 
