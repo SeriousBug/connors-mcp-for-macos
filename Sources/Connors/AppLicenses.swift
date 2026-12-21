@@ -17,7 +17,7 @@ enum AppLicenses {
         AppLicenseEntry(
             id: "connor-s-mcp-for-macos",
             name: "Connor's MCP for MacOS (This App)",
-            detail: "0.1.0 · Copyright © 2026 Kaan Barmore-Genc",
+            detail: "0.1.2 · Copyright © 2026 Kaan Barmore-Genc",
             url: URL(string: AppInfo.websiteURL),
             license: "MIT",
             text: #"""
