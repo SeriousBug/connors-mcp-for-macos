@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="192" viewBox="0 0 640 192" role="img" aria-labelledby="title desc">
+  <title id="title">Download for macOS button — dark mode</title>
+  <desc id="desc">A rounded warm-orange gradient button with a download arrow icon and the label "Download for macOS", centered on a charcoal glass card with an amber and cool-blue rim.</desc>
+
+  <defs>
+    <!-- Card surface: the app icon's warm charcoal glass -->
+    <radialGradient id="panelFill" gradientUnits="userSpaceOnUse" cx="196" cy="40" r="600">
+      <stop offset="0" stop-color="#333744"/>
+      <stop offset="0.30" stop-color="#232631"/>
+      <stop offset="0.64" stop-color="#161820"/>
+      <stop offset="1" stop-color="#0A0B10"/>
+    </radialGradient>
+    <linearGradient id="panelSheen" x1="20" y1="20" x2="520" y2="172" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.015"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="panelCool" gradientUnits="userSpaceOnUse" cx="600" cy="166" r="250">
+      <stop offset="0" stop-color="#408CFF" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#408CFF" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#408CFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panelStroke" x1="20" y1="20" x2="620" y2="172" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF6DF" stop-opacity="0.62"/>
+      <stop offset="0.26" stop-color="#FFA82C" stop-opacity="0.38"/>
+      <stop offset="0.58" stop-color="#FF7900" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#62A8FF" stop-opacity="0.58"/>
+    </linearGradient>
+    <filter id="panelShadow" x="-12%" y="-22%" width="124%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+
+    <!-- Amber bloom behind the button -->
+    <filter id="warmBlur" x="-40%" y="-120%" width="180%" height="340%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+
+    <!-- Button face: logo rim amber, top-lit and deepening toward the base -->
+    <linearGradient id="buttonFill" x1="0" y1="66" x2="0" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFBE55"/>
+      <stop offset="0.44" stop-color="#FF920A"/>
+      <stop offset="1" stop-color="#D26100"/>
+    </linearGradient>
+    <linearGradient id="buttonSheen" x1="0" y1="66" x2="0" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.36"/>
+      <stop offset="0.48" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="buttonRim" x1="0" y1="66" x2="0" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF6DF" stop-opacity="0.92"/>
+      <stop offset="0.38" stop-color="#FFD88C" stop-opacity="0.42"/>
+      <stop offset="0.72" stop-color="#B84800" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#7A2F00" stop-opacity="0.60"/>
+    </linearGradient>
+    <filter id="buttonShadow" x="-18%" y="-40%" width="136%" height="210%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="14" flood-color="#FF7900" flood-opacity="0.42"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+
+    <clipPath id="panelClip">
+      <rect x="20" y="20" width="600" height="152" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <!-- Card panel -->
+  <g filter="url(#panelShadow)">
+    <rect x="20" y="20" width="600" height="152" rx="22" fill="url(#panelFill)"/>
+  </g>
+  <g clip-path="url(#panelClip)">
+    <rect x="20" y="20" width="600" height="152" fill="url(#panelSheen)"/>
+    <rect x="20" y="20" width="600" height="152" fill="url(#panelCool)"/>
+    <ellipse cx="320" cy="98" rx="198" ry="46" fill="#FF8000" opacity="0.22" filter="url(#warmBlur)"/>
+    <!-- Inset amber rim glow hugging the top edge -->
+    <rect x="21.5" y="21.5" width="597" height="149" rx="20.5" fill="none" stroke="#FFA224" stroke-opacity="0.28" stroke-width="3.2"/>
+  </g>
+  <rect x="20.7" y="20.7" width="598.6" height="150.6" rx="21.3" fill="none" stroke="url(#panelStroke)" stroke-width="1.4"/>
+  <rect x="23.2" y="23.2" width="593.6" height="145.6" rx="18.8" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+
+  <!-- Download button -->
+  <g filter="url(#buttonShadow)">
+    <rect x="134" y="66" width="372" height="60" rx="15" fill="url(#buttonFill)"/>
+  </g>
+  <rect x="134" y="66" width="372" height="60" rx="15" fill="url(#buttonSheen)"/>
+  <rect x="134.75" y="66.75" width="370.5" height="58.5" rx="14.25" fill="none" stroke="url(#buttonRim)" stroke-width="1.5"/>
+
+  <!-- Download arrow + tray icon, with a soft warm shadow -->
+  <g transform="translate(212 95)" fill="none" stroke="#7A3200" stroke-opacity="0.32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(0 1.5)">
+      <path d="M 0 -9 V 2.5"/>
+      <path d="M -5.5 -3 L 0 2.5 L 5.5 -3"/>
+      <path d="M -9 6.5 V 8.75 A 1.25 1.25 0 0 0 -7.75 10 H 7.75 A 1.25 1.25 0 0 0 9 8.75 V 6.5"/>
+    </g>
+  </g>
+  <g transform="translate(212 95)" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 0 -9 V 2.5"/>
+    <path d="M -5.5 -3 L 0 2.5 L 5.5 -3"/>
+    <path d="M -9 6.5 V 8.75 A 1.25 1.25 0 0 0 -7.75 10 H 7.75 A 1.25 1.25 0 0 0 9 8.75 V 6.5"/>
+  </g>
+
+  <!-- Label -->
+  <text x="237" y="102.7" fill="#7A3200" fill-opacity="0.34" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="-0.1">Download for macOS</text>
+  <text x="237" y="101.2" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="-0.1">Download for macOS</text>
+</svg>
