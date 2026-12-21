@@ -49,6 +49,10 @@ enum SecretScanner {
     private static let ssnCandidate = try! NSRegularExpression(
         pattern: "(?<![0-9])([0-9]{3})-([0-9]{2})-([0-9]{4})(?![0-9])")
 
+    // Synthetic.new API keys: `syn_` plus 32 URL-safe characters (36 total).
+    private static let syntheticKeyCandidate = try! NSRegularExpression(
+        pattern: "(?<![A-Za-z0-9_-])syn_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])")
+
     static func scan(_ text: String) -> SecretScanResult {
         guard !text.isEmpty else { return SecretScanResult(text: text, labels: []) }
         let ns = text as NSString
@@ -78,6 +82,7 @@ enum SecretScanner {
 
         scanCards(in: ns, hits: &hits)
         scanSSNs(in: ns, hits: &hits)
+        scanSyntheticKeys(in: ns, hits: &hits)
         guard !hits.isEmpty else { return SecretScanResult(text: text, labels: []) }
 
         let masked = mask(hits: hits, in: ns)
@@ -100,6 +105,14 @@ enum SecretScanner {
                   let serial = Int(ns.substring(with: match.range(at: 3))),
                   isValidSSN(area: area, group: group, serial: serial) else { continue }
             hits.append(Hit(range: match.range, label: "US social security number"))
+        }
+    }
+
+    private static func scanSyntheticKeys(in ns: NSString, hits: inout [Hit]) {
+        for match in syntheticKeyCandidate.matches(
+            in: ns as String, options: [], range: NSRange(location: 0, length: ns.length))
+        {
+            hits.append(Hit(range: match.range, label: "synthetic api key"))
         }
     }
 

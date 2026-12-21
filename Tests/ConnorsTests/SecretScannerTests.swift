@@ -62,6 +62,31 @@ private func fixtureSecret(_ pieces: String...) -> String {
     #expect(result.text.contains("[secret scan: redacted 7"))
 }
 
+@Test func syntheticAPIKeysAreRedacted() {
+    let key = fixtureSecret("syn_", "x14", "AbCdEfGhIjKlMnOpQrStUvWxYz", "av9")
+    let tree = """
+        - group
+          - text field value="\(key)" (disabled)
+          - button
+        """
+    let result = SecretScanner.scan(tree)
+    #expect(result.labels == ["synthetic api key"])
+    #expect(!result.text.contains(key))
+    #expect(result.text.contains("[hidden: synthetic api key]"))
+    #expect(result.text.contains("[secret scan: redacted 1 — synthetic api key]"))
+}
+
+@Test func syntheticKeyLookalikesOfWrongLengthAreUntouched() {
+    let tooShort = fixtureSecret("syn_", "x14AbCdEfGhIjKlMnOpQrStUvWxYzav")
+    let tooLong = fixtureSecret("syn_", "x14AbCdEfGhIjKlMnOpQrStUvWxYzav90")
+    let bodyless = fixtureSecret("syn_", "x14...av9")
+    for text in [tooShort, tooLong, bodyless] {
+        let result = SecretScanner.scan("Text field: \(text)")
+        #expect(!result.hasSecrets, "should not redact \(text)")
+        #expect(result.text == "Text field: \(text)")
+    }
+}
+
 @Test func ordinaryUITextIsUntouched() {
     let tree = """
         Safari (com.apple.Safari)
