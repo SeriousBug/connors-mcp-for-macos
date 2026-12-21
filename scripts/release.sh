@@ -16,8 +16,10 @@ VERSION="${APP_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersio
 BUILD="${APP_BUILD:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)}"
 REPO="${GITHUB_REPO:-SeriousBug/connors-mcp-for-macos}"
 TAG="v$VERSION"
-ARCHIVE_NAME="Connors-MCP-$VERSION.zip"
-DMG_NAME="Connors-MCP-$VERSION.dmg"
+# Keep asset names versionless so https://github.com/$REPO/releases/latest/download/<asset>
+# is a stable link (Sparkle reads the version from the app bundle, not the filename).
+ARCHIVE_NAME="Connors-MCP.zip"
+DMG_NAME="Connors-MCP.dmg"
 PROFILE="${NOTARY_PROFILE:-connors-notary}"
 APP="build/Connor's MCP for MacOS.app"
 DIST="dist"
