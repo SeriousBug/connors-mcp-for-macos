@@ -96,9 +96,10 @@ if [ "$PUBLISH" = 1 ]; then
         gh release create "$TAG" "${assets[@]}" \
             --repo "$REPO" \
             --title "Connor's MCP for MacOS $VERSION" \
-            --generate-notes
+            --generate-notes \
+            --draft
     else
         gh release upload "$TAG" "${assets[@]}" --repo "$REPO" --clobber
     fi
-    echo "Published $TAG to https://github.com/$REPO/releases/tag/$TAG"
+    echo "Uploaded assets for $TAG to a draft release: https://github.com/$REPO/releases/tag/$TAG"
 fi

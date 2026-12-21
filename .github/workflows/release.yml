@@ -13,6 +13,9 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 # Releases touch the shared appcast; never run two at once.
 concurrency:
@@ -123,7 +126,7 @@ jobs:
           printf '%s' "$SPARKLE_PRIVATE_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/sparkle_ed_private_key.pem"
           echo "SPARKLE_PRIVATE_KEY_FILE=$RUNNER_TEMP/sparkle_ed_private_key.pem" >> "$GITHUB_ENV"
 
-      - name: Create GitHub release (if missing)
+      - name: Create draft GitHub release (if missing)
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -136,7 +139,8 @@ jobs:
               --repo "$GITHUB_REPO" \
               --target "$GITHUB_SHA" \
               --title "Connor's MCP for MacOS $VERSION" \
-              --generate-notes
+              --generate-notes \
+              --draft
           fi
 
       - name: Build, sign, notarize, generate appcast, upload assets
@@ -156,6 +160,28 @@ jobs:
             ./scripts/release.sh --publish
           fi
         # DRY_RUN is only set for workflow_dispatch; tag pushes publish by default.
+
+      - name: Attest build provenance
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/*.dmg
+            dist/*.zip
+
+      - name: Publish draft release
+        if: ${{ !inputs.dry_run }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          is_draft="$(gh release view "$TAG" --repo "$GITHUB_REPO" --json isDraft --jq .isDraft)"
+          if [ "$is_draft" = "true" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPO" --draft=false
+            echo "Published release $TAG"
+          else
+            echo "Release $TAG is already published; leaving it as-is."
+          fi
 
       - name: Upload run artifacts
         if: always()
