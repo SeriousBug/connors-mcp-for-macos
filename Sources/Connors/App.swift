@@ -124,12 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func startServer(port: Int) async {
+    private func startServer(port requestedPort: Int) async {
         serverGeneration += 1
         let generation = serverGeneration
-        control.notePortChosen(port)
         control.handleServerStarting()
-        control.setServerStatus(.starting, port: port)
+        control.setServerStatus(.starting, port: requestedPort)
 
         if let oldGateway = gateway {
             gateway = nil
@@ -140,6 +139,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             await oldOAuth.denyAllPending()
         }
         guard generation == serverGeneration else { return }
+
+        let port = PortAvailability.availablePort(preferring: requestedPort)
+        control.notePortChosen(port)
+        control.setServerStatus(.starting, port: port)
 
         let oauth = OAuthStore(port: port)
         self.oauth = oauth

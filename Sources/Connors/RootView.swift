@@ -257,6 +257,22 @@ struct DashboardView: View {
     @ObservedObject var control: ControlCenter
     let openSettings: () -> Void
 
+    @AppStorage(SettingsKey.welcomeIntroSeen) private var welcomeIntroSeen = false
+
+    private var isWelcomeMode: Bool {
+        !control.permissions.allGranted || control.clients.isEmpty
+    }
+
+    private var mcpURL: String {
+        "http://127.0.0.1:\(control.serverStatus.port ?? control.port)/mcp"
+    }
+
+    private var setupPrompt: String {
+        """
+        I am trying to set up Connor's MCP for MacOS, an MCP that allows AI agents to control my computer in a safe way. The MCP runs inside of a native MacOS app. Please help me set up this MCP. Use \(mcpURL) for the MCP. The MCP needs to be authorized via OAuth flow for safety, I will need to open the OAuth approval page, which will call for an authorization screen in the app that I need to click. The website for this MCP is \(AppInfo.websiteURL)
+        """
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -264,25 +280,142 @@ struct DashboardView: View {
                     emergencyBanner
                 }
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Dashboard")
-                        .font(.system(size: 28, weight: .bold))
-                    Text(
-                        "An MCP server that lets approved agents control your Mac — with your consent, in plain sight."
-                    )
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                if isWelcomeMode {
+                    welcomeContent
+                } else {
+                    dashboardContent
                 }
-
-                serverCard
-                takeoverCard
-                permissionsCard
-                howItWorksCard
             }
             .padding(24)
             .frame(maxWidth: 920, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    @ViewBuilder
+    private var welcomeContent: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Welcome")
+                .font(.system(size: 28, weight: .bold))
+            Text(
+                "Let's get \(AppInfo.displayName) set up to work with your AI agent."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+        }
+
+        if !welcomeIntroSeen {
+            welcomeIntroCard
+        } else if !control.permissions.allGranted {
+            permissionsCard
+        } else {
+            mcpSetupCard
+        }
+    }
+
+    private var dashboardContent: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Dashboard")
+                    .font(.system(size: 28, weight: .bold))
+                Text(
+                    "An MCP server that lets approved agents control your Mac — with your consent, in plain sight."
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+            }
+
+            serverCard
+            permissionsCard
+        }
+    }
+
+    private var welcomeIntroCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Before we get started")
+                .font(.headline)
+            Text(
+                "\(AppInfo.displayName) needs permission to see and control apps on your Mac."
+            )
+            .font(.system(size: 13))
+            Text(
+                "We will always ask for your permission before handing control over to an AI agent."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            Text(
+                "We'll try to redact important information like credit card numbers and API keys, but redaction isn't perfect. Be careful what you approve."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Next") {
+                    welcomeIntroSeen = true
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .card()
+    }
+
+    private var mcpSetupCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Circle()
+                    .fill(serverColor)
+                    .frame(width: 11, height: 11)
+                    .padding(.top, 5)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("MCP server")
+                        .font(.headline)
+                    switch control.serverStatus {
+                    case .running:
+                        Text("Listening on localhost only.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    case .starting:
+                        Text("Starting the local MCP server…")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    case .stopped:
+                        Text("The server is stopped. Start it again from Settings → MCP server.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    case .failed(let message):
+                        Text(message)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 8) {
+                        Text(verbatim: mcpURL)
+                            .font(.system(size: 12, design: .monospaced))
+                            .textSelection(.enabled)
+                        CopyButton(text: mcpURL)
+                    }
+                }
+                Spacer()
+                Button("Settings…") { openSettings() }
+            }
+
+            Divider()
+
+            Text(
+                "This is an MCP server. It runs locally on your computer and is not exposed to the internet. Go to your AI agent's settings to add this, or ask your AI agent. Click Copy below and paste this into your agent to get help with setup."
+            )
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Spacer()
+                CopyButton(text: setupPrompt)
+            }
+        }
+        .card()
     }
 
     private var emergencyBanner: some View {
@@ -367,86 +500,6 @@ struct DashboardView: View {
         }
     }
 
-    private var takeoverCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: takeoverIcon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(takeoverColor)
-                    .frame(width: 38, height: 38)
-                    .background(takeoverColor.opacity(0.14), in: Circle())
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Computer takeover")
-                        .font(.headline)
-                    Text(control.takeover.summary)
-                        .font(.system(size: 13, weight: .medium))
-                    takeoverDescription
-                }
-                Spacer()
-                if control.takeover.isEngaged {
-                    Button("End Takeover") {
-                        control.stopComputerUseFromUser()
-                    }
-                    .tint(.red)
-                }
-            }
-        }
-        .card()
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    control.takeover.isEngaged ? takeoverColor.opacity(0.5) : Color.clear,
-                    lineWidth: 1.5))
-    }
-
-    @ViewBuilder
-    private var takeoverDescription: some View {
-        switch control.takeover {
-        case .idle:
-            Text(
-                "Agents can drive most apps through accessibility without touching your real mouse or keyboard. When an app can't be driven that way, the agent must ask to take over the whole computer."
-            )
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        case .awaitingConsent:
-            Text("A full-screen approval prompt is waiting for your answer.")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-        case .active:
-            Text(
-                "Move the mouse, click, type, or scroll to pause it. Press \(control.emergencyShortcut.displayString) to cut off all computer control immediately."
-            )
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        case .paused:
-            Text(
-                "A banner on screen is asking whether to keep going or stop. Nothing happens until you choose. Pressing \(control.emergencyShortcut.displayString) still cuts off control immediately."
-            )
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var takeoverIcon: String {
-        switch control.takeover {
-        case .idle: return "hand.raised.slash"
-        case .awaitingConsent: return "questionmark.circle"
-        case .active: return "hand.raised.fill"
-        case .paused: return "pause.circle.fill"
-        }
-    }
-
-    private var takeoverColor: Color {
-        switch control.takeover {
-        case .idle: return .secondary
-        case .awaitingConsent, .active: return OverlayPalette.attention
-        case .paused: return OverlayPalette.paused
-        }
-    }
-
     private var permissionsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -512,51 +565,6 @@ struct DashboardView: View {
         }
     }
 
-    private var howItWorksCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("How it protects you")
-                .font(.headline)
-            stepRow(
-                "1", "Approve the connection",
-                "Point an MCP client at http://127.0.0.1:\(String(control.port))/mcp. It discovers OAuth and asks you to approve the connection here before it can call any tool."
-            )
-            stepRow(
-                "2", "Approve each app",
-                "The first time an agent touches an app, an overlay dims that app and asks you to allow access. Sensitive apps like Terminal and password managers require an extra confirmation."
-            )
-            stepRow(
-                "3", "Watch every action",
-                "A mock cursor travels to the target, highlights it, and waits \(String(format: "%.2f", control.actionDelay)) seconds before acting. You can change the delay between 0.1 and 2 seconds in Settings."
-            )
-            stepRow(
-                "4", "Takeover asks separately",
-                "Some apps can't be driven by accessibility. Full takeover of the real mouse and keyboard has its own prompt. If you move the mouse or use the keyboard, takeover pauses and asks whether to stop or keep going."
-            )
-            stepRow(
-                "5", "Press \(control.emergencyShortcut.displayString) to cut off",
-                "Press \(control.emergencyShortcut.displayString) anywhere on your Mac to immediately stop all computer control and revoke app access. You can also use Stop All Computer Control, and change the shortcut in Settings."
-            )
-        }
-        .card()
-    }
-
-    private func stepRow(_ number: String, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(number)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(OverlayPalette.attention)
-                .frame(width: 24, height: 24)
-                .background(OverlayPalette.attention.opacity(0.14), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(detail)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
 }
 
 // MARK: - Connections

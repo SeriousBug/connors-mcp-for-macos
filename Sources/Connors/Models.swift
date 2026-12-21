@@ -10,7 +10,8 @@ enum AppInfo {
     static let shortName = "Connor's MCP"
     /// Server name shown to MCP clients and agents.
     static let mcpServerName = "cmm-computer-use"
-    static let version = "0.1.0"
+    static let version = "0.1.1"
+    static let websiteURL = "https://github.com/SeriousBug/connors-mcp-for-macos"
 }
 
 // MARK: - Server state
@@ -247,6 +248,7 @@ enum SettingsKey {
     static let portDefaultMigration = "connors.portDefaultMigration"
     static let actionDelay = "connors.actionDelay"
     static let emergencyShortcut = "connors.emergencyShortcut"
+    static let welcomeIntroSeen = "connors.welcomeIntroSeen"
 
     /// The old default, migrated to `defaultPort` once so existing installs move off the
     /// round port that other software tends to use.
