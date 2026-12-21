@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         showMainWindow(activate: true)
         control.startMonitoring()
-        restartServer(port: control.port)
+        restartServer(port: control.port, allowPortFallback: control.isFirstLaunch)
 
         // Vision's OCR model takes seconds to load on first use; warm it in
         // the background so the first screenshot's secret scan is already warm.
@@ -99,13 +99,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Server lifecycle
 
-    func restartServer(port: Int) {
+    func restartServer(port: Int, allowPortFallback: Bool = false) {
         guard (1...65535).contains(port) else {
             control.setServerStatus(.failed("Port must be between 1 and 65535."))
             return
         }
+        control.notePortChosen(port)
         Task { @MainActor in
-            await self.startServer(port: port)
+            await self.startServer(port: port, allowPortFallback: allowPortFallback)
         }
     }
 
@@ -130,11 +131,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func startServer(port requestedPort: Int) async {
+    private func startServer(port requestedPort: Int, allowPortFallback: Bool) async {
         serverGeneration += 1
         let generation = serverGeneration
         control.handleServerStarting()
-        control.setServerStatus(.starting, port: requestedPort)
+        control.setServerStatus(.starting)
 
         if let oldGateway = gateway {
             gateway = nil
@@ -146,9 +147,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard generation == serverGeneration else { return }
 
-        let port = PortAvailability.availablePort(preferring: requestedPort)
-        control.notePortChosen(port)
-        control.setServerStatus(.starting, port: port)
+        // Only a fresh install may fall back to a free port when the default is
+        // busy. On later launches, keep the configured port: moving silently
+        // would break every existing client's URL.
+        let port: Int
+        if allowPortFallback {
+            port = PortAvailability.availablePort(preferring: requestedPort)
+            if port != requestedPort {
+                control.notePortChosen(port)
+            }
+        } else {
+            port = requestedPort
+        }
+        control.setServerStatus(.starting)
 
         let oauth = OAuthStore(port: port)
         self.oauth = oauth
@@ -177,13 +188,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 await gateway.stop()
                 return
             }
-            control.setServerStatus(.running(port: port), port: port)
+            control.setServerStatus(.running(port: port))
             await control.refreshClients()
         } catch {
             guard generation == serverGeneration else { return }
             self.gateway = nil
             control.setServerStatus(
-                .failed(Self.friendlyServerError(error, port: port)), port: port)
+                .failed(Self.friendlyServerError(error, port: port)))
         }
     }
 

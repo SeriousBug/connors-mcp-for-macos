@@ -52,6 +52,11 @@ final class ControlCenter: ObservableObject {
 
     var onNeedsAttention: (() -> Void)?
 
+    /// True when this install has no saved port yet. Only the first launch may
+    /// auto-select a free port; later launches must keep the configured port so
+    /// existing clients don't silently lose their endpoint.
+    let isFirstLaunch: Bool
+
     // MARK: Infrastructure
 
     var oauthStore: OAuthStore?
@@ -87,6 +92,7 @@ final class ControlCenter: ObservableObject {
     init() {
         let defaults = UserDefaults.standard
         let savedPort = defaults.integer(forKey: SettingsKey.port)
+        isFirstLaunch = savedPort <= 0
         if !defaults.bool(forKey: SettingsKey.portDefaultMigration) {
             if savedPort == SettingsKey.legacyDefaultPort {
                 port = SettingsKey.defaultPort
@@ -134,9 +140,14 @@ final class ControlCenter: ObservableObject {
 
     // MARK: Server & settings lifecycle
 
-    func setServerStatus(_ status: ServerStatus, port: Int? = nil) {
+    func setServerStatus(_ status: ServerStatus) {
         serverStatus = status
-        if let port { self.port = port }
+    }
+
+    /// The port the server is actually bound to right now, falling back to the
+    /// configured port when the server isn't running.
+    var activePort: Int {
+        serverStatus.port ?? port
     }
 
     func updateActionDelay(_ value: Double) {

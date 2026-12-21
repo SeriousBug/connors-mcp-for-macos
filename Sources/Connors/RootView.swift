@@ -269,7 +269,7 @@ struct DashboardView: View {
     }
 
     private var mcpURL: String {
-        "http://127.0.0.1:\(control.serverStatus.port ?? control.port)/mcp"
+        "http://127.0.0.1:\(control.activePort)/mcp"
     }
 
     private var setupPrompt: String {
@@ -601,7 +601,7 @@ struct ConnectionsView: View {
                         icon: "person.2.slash",
                         title: "No approved clients yet",
                         message:
-                            "Connect an MCP client to http://127.0.0.1:\(String(control.port))/mcp. It will open an approval prompt here."
+                            "Connect an MCP client to http://127.0.0.1:\(String(control.activePort))/mcp. It will open an approval prompt here."
                     )
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
@@ -1137,10 +1137,10 @@ struct SettingsView: View {
                     .foregroundStyle(.red)
             }
             HStack(spacing: 8) {
-                Text(verbatim: "MCP URL: http://127.0.0.1:\(control.port)/mcp")
+                Text(verbatim: "MCP URL: http://127.0.0.1:\(control.activePort)/mcp")
                     .font(.system(size: 12, design: .monospaced))
                     .textSelection(.enabled)
-                CopyButton(text: "http://127.0.0.1:\(control.port)/mcp")
+                CopyButton(text: "http://127.0.0.1:\(control.activePort)/mcp")
             }
             Text(
                 "The server binds to 127.0.0.1 only. Changing the port changes the OAuth issuer and audience, so existing clients are disconnected and must approve the connection again."
@@ -1346,9 +1346,9 @@ struct SettingsView: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
-                Text(verbatim: "OAuth issuer: http://127.0.0.1:\(control.port)")
+                Text(verbatim: "OAuth issuer: http://127.0.0.1:\(control.activePort)")
                 Text("·")
-                Text(verbatim: "MCP: http://127.0.0.1:\(control.port)/mcp")
+                Text(verbatim: "MCP: http://127.0.0.1:\(control.activePort)/mcp")
             }
             .font(.system(size: 11, design: .monospaced))
             .foregroundStyle(.secondary)
