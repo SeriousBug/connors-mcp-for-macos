@@ -160,7 +160,7 @@ final class ComputerTakeover {
             overlay.finish(chat: context.overlayID, after: .milliseconds(900))
             return result
         } catch {
-            overlay.hide(chat: context.overlayID)
+            overlay.hideGhost(chat: context.overlayID)
             throw error
         }
     }

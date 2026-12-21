@@ -19,6 +19,7 @@ private struct AppTarget {
     let appName: String
     let icon: NSImage?
     let windowFrames: [CGRect]
+    let windows: [SkyLight.Window]
     let running: NSRunningApplication?
 }
 
@@ -440,6 +441,7 @@ final class ControlCenter: ObservableObject {
                 identity: identity, bundleID: target.bundleID, appName: target.appName,
                 icon: target.icon, windowFrames: target.windowFrames,
                 actionHint: "list \(target.appName)'s windows")
+            touchApp(identity: identity, app: app, target: target, label: "Listing windows")
             let windows: [SCWindow]
             do {
                 windows = try await WindowCapture.windows(
@@ -451,6 +453,7 @@ final class ControlCenter: ObservableObject {
             guard !windows.isEmpty else {
                 return ControlResult(text: "\(target.appName) has no windows.")
             }
+            touchApp(identity: identity, app: app, target: target, label: "Listing windows")
             let text = windows.map { window in
                 let frame = window.frame
                 var line =
@@ -474,6 +477,8 @@ final class ControlCenter: ObservableObject {
                 identity: identity, bundleID: target.bundleID, appName: target.appName,
                 icon: target.icon, windowFrames: target.windowFrames,
                 actionHint: "read \(target.appName)'s accessibility tree")
+            touchApp(
+                identity: identity, app: app, target: target, label: "Reading accessibility tree")
             let pid = app.processIdentifier
             let name = target.appName
             let bundleID = target.bundleID
@@ -486,6 +491,8 @@ final class ControlCenter: ObservableObject {
                 }
             }
             refsByClient[identity.clientID] = tree.refs
+            touchApp(
+                identity: identity, app: app, target: target, label: "Reading accessibility tree")
             return ControlResult(text: tree.text)
         }
     }
@@ -515,8 +522,17 @@ final class ControlCenter: ObservableObject {
                         "\(target.appName) has no window titled `\($0)`. Call `get_app_windows` to list them."
                     } ?? "\(target.appName) has no windows to capture.")
             }
+            let screenshotWindows =
+                window.isOnScreen
+                ? [SkyLight.Window(id: window.windowID, frame: window.frame)] : target.windows
+            touchApp(
+                identity: identity, app: app, target: target, label: "Taking a screenshot",
+                windows: screenshotWindows)
             do {
                 let image = try await WindowCapture.jpeg(of: window)
+                touchApp(
+                    identity: identity, app: app, target: target, label: "Taking a screenshot",
+                    windows: screenshotWindows)
                 return ControlResult(
                     text: "A screenshot of the window \"\(window.title ?? "")\" of \(target.appName).",
                     imageJPEG: image)
@@ -1076,6 +1092,18 @@ final class ControlCenter: ObservableObject {
 
     // MARK: Contexts
 
+    private func touchApp(
+        identity: ClientIdentity, app: NSRunningApplication, target: AppTarget, label: String,
+        windows: [SkyLight.Window]? = nil
+    ) {
+        let overlayID = overlayID(for: identity.clientID)
+        let pid = app.processIdentifier
+        for window in windows ?? target.windows {
+            overlay.touchApp(
+                chat: overlayID, name: identity.clientName, label: label, window: window, pid: pid)
+        }
+    }
+
     private func makeAppContext(
         identity: ClientIdentity, app: NSRunningApplication, target: AppTarget
     ) -> AppActionContext {
@@ -1164,11 +1192,13 @@ final class ControlCenter: ObservableObject {
 
     private func targetInfo(for app: NSRunningApplication) -> AppTarget {
         let bundleID = app.bundleIdentifier ?? ""
+        let windows = ScreenGeometry.onScreenWindows(pid: app.processIdentifier)
         return AppTarget(
             bundleID: bundleID,
             appName: displayName(of: app),
             icon: app.icon,
-            windowFrames: ScreenGeometry.onScreenWindowFrames(pid: app.processIdentifier),
+            windowFrames: windows.map(\.frame),
+            windows: windows,
             running: app)
     }
 

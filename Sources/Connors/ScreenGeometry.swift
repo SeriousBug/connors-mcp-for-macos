@@ -59,18 +59,24 @@ enum ScreenGeometry {
 
     /// On-screen, layer-0 window frames for an app, in top-left global coordinates.
     static func onScreenWindowFrames(pid: pid_t) -> [CGRect] {
+        onScreenWindows(pid: pid).map(\.frame)
+    }
+
+    /// On-screen, layer-0 windows for an app, identified and framed in top-left coordinates.
+    static func onScreenWindows(pid: pid_t) -> [SkyLight.Window] {
         let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
             ?? []
         return list.compactMap { info in
             guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
                 info[kCGWindowLayer as String] as? Int == 0,
                 (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                let id = info[kCGWindowNumber as String] as? CGWindowID,
                 let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({
                     CGRect(dictionaryRepresentation: $0 as CFDictionary)
                 }),
                 bounds.width > 1, bounds.height > 1
             else { return nil }
-            return bounds
+            return SkyLight.Window(id: id, frame: bounds)
         }
     }
 }

@@ -456,7 +456,7 @@ final class ComputerActions {
             overlay.finish(chat: context.overlayID)
             return result
         } catch {
-            overlay.hide(chat: context.overlayID)
+            overlay.hideGhost(chat: context.overlayID)
             throw error
         }
     }
