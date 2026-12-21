@@ -6,6 +6,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case connections
     case apps
     case activity
+    case redaction
     case settings
 
     var id: String { rawValue }
@@ -16,6 +17,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .connections: return "Connections"
         case .apps: return "Apps & Access"
         case .activity: return "Activity"
+        case .redaction: return "Redaction"
         case .settings: return "Settings"
         }
     }
@@ -26,6 +28,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .connections: return "person.2"
         case .apps: return "app.badge.checkmark"
         case .activity: return "list.bullet.rectangle"
+        case .redaction: return "eye.slash"
         case .settings: return "gearshape"
         }
     }
@@ -94,6 +97,8 @@ struct RootView: View {
             AppsView(control: control)
         case .activity:
             ActivityView(control: control)
+        case .redaction:
+            RedactionView(control: control)
         case .settings:
             SettingsView(
                 control: control, onRestartServer: onRestartServer,
@@ -188,7 +193,7 @@ struct SidebarView: View {
         case .dashboard: return control.pendingAuthorizations.count
         case .connections: return control.clients.count
         case .apps: return control.grants.count
-        case .activity, .settings: return 0
+        case .activity, .redaction, .settings: return 0
         }
     }
 
@@ -684,8 +689,12 @@ struct AppsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header(
                     "Apps & Access",
-                    "Apps each client may control. Access is granted the first time an agent tries to use an app, and resets when \(AppInfo.displayName) quits or you revoke it."
+                    "Apps each client may control. Access is granted the first time an agent tries to use an app, and resets when \(AppInfo.displayName) quits, when you revoke it, or after it goes unused."
                 )
+
+                if control.takeover.isEngaged {
+                    computerUseBanner
+                }
 
                 if control.grants.isEmpty {
                     emptyCard(
@@ -729,6 +738,37 @@ struct AppsView: View {
         }
     }
 
+    private var computerUseBanner: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(OverlayPalette.attention)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(
+                    control.takeover.isPaused
+                        ? "Computer Use is paused" : "Computer Use is granted"
+                )
+                .font(.system(size: 14, weight: .semibold))
+                Text(
+                    "\(control.takeover.summary). \(control.takeover.clientName ?? "A client") can control your real mouse and keyboard until you revoke it."
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Button("Revoke Computer Use", role: .destructive) {
+                control.stopComputerUseFromUser()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+        }
+        .card()
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(OverlayPalette.attention.opacity(0.5), lineWidth: 1.5))
+    }
+
     private func grantRow(_ grant: AppGrant) -> some View {
         HStack(alignment: .center, spacing: 14) {
             appIcon(for: grant.bundleID)
@@ -749,6 +789,12 @@ struct AppsView: View {
                     Text("Allowed for \(grant.clientName)")
                     Text("·")
                     Text("Granted \(grant.grantedAt.formatted(date: .abbreviated, time: .shortened))")
+                    Text("·")
+                    TimelineView(.periodic(from: .now, by: 15)) { context in
+                        Text(
+                            "Last used \(Self.relativeFormatter.localizedString(for: grant.lastUsedAt, relativeTo: context.date))"
+                        )
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -760,6 +806,13 @@ struct AppsView: View {
             .controlSize(.small)
         }
     }
+
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        formatter.dateTimeStyle = .named
+        return formatter
+    }()
 
     @ViewBuilder
     private func appIcon(for bundleID: String) -> some View {
@@ -876,6 +929,136 @@ struct ActivityRow: View {
     }
 }
 
+// MARK: - Redaction
+
+struct RedactionView: View {
+    @ObservedObject var control: ControlCenter
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header(
+                    "Redaction",
+                    "Choose which kinds of secrets are hidden from agents, or add your own regular expressions."
+                )
+                defaultCategories
+                customRules
+            }
+            .padding(24)
+            .frame(maxWidth: 920, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var defaultCategories: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Default redaction")
+                    .font(.headline)
+                Spacer()
+                Button("Reset") {
+                    control.resetRedactionSettings()
+                }
+                .controlSize(.small)
+                .disabled(
+                    control.disabledRedactionCategories.isEmpty
+                        && control.customRedactionRulesText.isEmpty)
+            }
+            Text(
+                "Applies to accessibility trees and screenshots. Turn off a category to let that kind of text through."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            ForEach(RedactionCategory.allCases) { category in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: category.icon)
+                        .foregroundStyle(
+                            control.isRedactionCategoryEnabled(category)
+                                ? Color.accentColor : Color.secondary
+                        )
+                        .frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(category.title)
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(category.detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { control.isRedactionCategoryEnabled(category) },
+                            set: { control.setRedactionCategory(category, enabled: $0) })
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+                if category != RedactionCategory.allCases.last {
+                    Divider()
+                }
+            }
+        }
+        .card()
+    }
+
+    private var customRules: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Custom rules")
+                .font(.headline)
+            Text(
+                "Enter one regular expression per line. If an expression has a capture group, group 1 is redacted; otherwise the whole match is redacted. Lines starting with # are comments."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            ZStack(alignment: .topLeading) {
+                TextEditor(
+                    text: Binding(
+                        get: { control.customRedactionRulesText },
+                        set: { control.updateCustomRedactionRules($0) })
+                )
+                .font(.system(size: 12, design: .monospaced))
+                .frame(minHeight: 200)
+                .padding(6)
+                .background(Color(nsColor: .textBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+                if control.customRedactionRulesText.isEmpty {
+                    Text("e.g.  whsec_[A-Za-z0-9+/_-]{32,64}")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 12)
+                        .allowsHitTesting(false)
+                }
+            }
+            if let error = control.customRedactionRulesError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if control.customRedactionRuleCount > 0 {
+                Text(
+                    "\(control.customRedactionRuleCount) custom \(control.customRedactionRuleCount == 1 ? "rule" : "rules") active."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else {
+                Text("No custom rules.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .card()
+    }
+}
+
 // MARK: - Settings
 
 struct SettingsView: View {
@@ -892,15 +1075,20 @@ struct SettingsView: View {
                 header("Settings", "Server, safety, permissions, and about.")
 
                 serverSettings
+                startupSettings
                 safetySettings
                 permissionsSettings
                 aboutSettings
+                licensesSettings
             }
             .padding(24)
             .frame(maxWidth: 920, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .onAppear { portText = String(control.port) }
+        .onAppear {
+            portText = String(control.port)
+            control.refreshLaunchAtLoginStatus()
+        }
         .onChange(of: control.port) { _, newValue in
             portText = String(newValue)
         }
@@ -987,6 +1175,42 @@ struct SettingsView: View {
         }
     }
 
+    private var startupSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Startup")
+                .font(.headline)
+            Toggle(
+                "Launch \(AppInfo.displayName) at login",
+                isOn: Binding(
+                    get: { control.launchAtLoginEnabled },
+                    set: { control.setLaunchAtLogin($0) })
+            )
+            .toggleStyle(.switch)
+            Text(
+                "Starts the app and its MCP server automatically when you log in to this Mac."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            if control.launchAtLoginNeedsApproval {
+                Text(
+                    "macOS requires approval for this login item. Allow it in System Settings → General → Login Items."
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if let error = control.launchAtLoginError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card()
+    }
+
     private var safetySettings: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Safety")
@@ -1022,6 +1246,32 @@ struct SettingsView: View {
             Divider()
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
+                    Text("App access timeout")
+                        .font(.system(size: 13, weight: .medium))
+                    Text(
+                        "Revoke an app's access automatically after it has not been used for this long. Unlimited keeps approvals until the app quits, the server stops, or you revoke them."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                Picker(
+                    "App access timeout",
+                    selection: Binding(
+                        get: { control.appAccessTimeout },
+                        set: { control.setAppAccessTimeout($0) })
+                ) {
+                    ForEach(AppAccessTimeout.allCases) { timeout in
+                        Text(timeout.title).tag(timeout)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 140)
+            }
+            Divider()
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Stop all computer control shortcut")
                         .font(.system(size: 13, weight: .medium))
                     Text(
@@ -1045,23 +1295,32 @@ struct SettingsView: View {
             Text("Permissions")
                 .font(.headline)
             ForEach(ComputerPermission.allCases) { permission in
+                let granted = control.permissions.isGranted(permission)
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: permission.icon)
-                        .foregroundStyle(
-                            control.permissions.isGranted(permission)
-                                ? Color.green : OverlayPalette.attention
-                        )
+                        .foregroundStyle(granted ? Color.green : OverlayPalette.attention)
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(permission.title)
-                            .font(.system(size: 13, weight: .semibold))
+                        HStack(spacing: 8) {
+                            Text(permission.title)
+                                .font(.system(size: 13, weight: .semibold))
+                            if granted {
+                                Label("Granted", systemImage: "checkmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.green)
+                            } else {
+                                Text("Needed")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(OverlayPalette.attention)
+                            }
+                        }
                         Text(permission.detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
-                    Button(control.permissions.isGranted(permission) ? "Settings…" : "Grant…") {
+                    Button(granted ? "Settings…" : "Grant…") {
                         control.requestPermission(permission)
                     }
                     .controlSize(.small)
@@ -1094,6 +1353,54 @@ struct SettingsView: View {
             .font(.system(size: 11, design: .monospaced))
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
+        }
+        .card()
+    }
+
+    private var licensesSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Licenses")
+                .font(.headline)
+            Text(
+                "\(AppInfo.displayName) is open source, and it ships third-party software and data under their own licenses. Expand an entry to read the full license and attribution text."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(AppLicenses.entries.enumerated()), id: \.element.id) { index, entry in
+                DisclosureGroup {
+                    ScrollView {
+                        Text(entry.text)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                    }
+                    .frame(maxHeight: 220)
+                    .background(
+                        Color.primary.opacity(0.04),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.name)
+                                .font(.system(size: 13, weight: .semibold))
+                            if let detail = entry.detail {
+                                Text(detail)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 12)
+                        Text(entry.license)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if index < AppLicenses.entries.count - 1 {
+                    Divider()
+                }
+            }
         }
         .card()
     }

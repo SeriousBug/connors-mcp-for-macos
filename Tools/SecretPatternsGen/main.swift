@@ -39,6 +39,13 @@ private let repoRoot = URL(fileURLWithPath: #filePath)
 private let sourceURL = repoRoot.appendingPathComponent("vendor/secrets/gitleaks.toml")
 private let outputURL = repoRoot.appendingPathComponent("Sources/Connors/SecretPatternsGenerated.swift")
 
+/// Upstream rules we deliberately leave out. `generic-api-key` matches any
+/// `key: value` / `token=value` pair with enough entropy, which redacts
+/// placeholders like `api_key: REPLACE_ME_WITH_YOUR_KEY` and ordinary
+/// configuration text; users can add a scoped custom regex in the Redaction
+/// tab if they want that behavior back.
+private let excludedIDs: Set<String> = ["generic-api-key"]
+
 /// Makes a Go/RE2 pattern runnable by ICU/NSRegularExpression.
 private func normalize(_ regex: String) -> (regex: String, caseInsensitive: Bool) {
     let caseInsensitive = regex.contains("(?i)")
@@ -162,6 +169,10 @@ func main() throws {
         }
         if rule["unreferenced"]?.bool == true {
             skipped.append("\(id) (unreferenced)")
+            continue
+        }
+        if excludedIDs.contains(id) {
+            skipped.append("\(id) (disabled: too many false positives)")
             continue
         }
         guard let rawRegex = rule["regex"]?.string else {
