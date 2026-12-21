@@ -130,9 +130,50 @@ struct AppGrant: Identifiable, Equatable, Sendable {
     let bundleID: String
     let appName: String
     let grantedAt: Date
+    var lastUsedAt: Date
 
     var id: String { "\(clientID)|\(bundleID)" }
     var key: String { id }
+
+    func isExpired(at now: Date = Date(), timeout: AppAccessTimeout) -> Bool {
+        guard let duration = timeout.duration else { return false }
+        return now.timeIntervalSince(lastUsedAt) >= duration
+    }
+}
+
+/// How long an app access grant survives without being used. `unlimited`
+/// keeps the current behavior: grants last until the app quits, the server
+/// stops, the client disconnects, or the user revokes them.
+enum AppAccessTimeout: Int, CaseIterable, Identifiable, Sendable {
+    case fiveMinutes = 300
+    case fifteenMinutes = 900
+    case thirtyMinutes = 1800
+    case oneHour = 3600
+    case fourHours = 14400
+    case twelveHours = 43200
+    case twentyFourHours = 86400
+    case unlimited = 0
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .fiveMinutes: return "5 minutes"
+        case .fifteenMinutes: return "15 minutes"
+        case .thirtyMinutes: return "30 minutes"
+        case .oneHour: return "1 hour"
+        case .fourHours: return "4 hours"
+        case .twelveHours: return "12 hours"
+        case .twentyFourHours: return "24 hours"
+        case .unlimited: return "Unlimited"
+        }
+    }
+
+    var duration: TimeInterval? {
+        self == .unlimited ? nil : TimeInterval(rawValue)
+    }
+
+    static let defaultValue: AppAccessTimeout = .oneHour
 }
 
 enum TakeoverState: Equatable, Sendable {
@@ -249,6 +290,9 @@ enum SettingsKey {
     static let actionDelay = "connors.actionDelay"
     static let emergencyShortcut = "connors.emergencyShortcut"
     static let welcomeIntroSeen = "connors.welcomeIntroSeen"
+    static let disabledRedactionCategories = "connors.redaction.disabledCategories"
+    static let customRedactionRules = "connors.redaction.customRules"
+    static let appAccessTimeout = "connors.appAccessTimeout"
 
     /// The old default, migrated to `defaultPort` once so existing installs move off the
     /// round port that other software tends to use.

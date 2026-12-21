@@ -7,8 +7,6 @@ import UniformTypeIdentifiers
 /// Screenshots of apps' windows and the desktop. Adapted from Mersu's WindowCapture.
 @MainActor
 enum WindowCapture {
-    /// The longest side models read well, so larger windows shrink to it.
-    nonisolated private static let longestSide = 1568.0
 
     static func windows(of pid: pid_t, includeAuxiliary: Bool = false) async throws -> [SCWindow] {
         let content = try await SCShareableContent.excludingDesktopWindows(
@@ -36,24 +34,32 @@ enum WindowCapture {
         }
     }
 
+    /// A captured screenshot plus what the secret scan did to it.
+    struct Capture {
+        let jpeg: Data
+        /// Agent-visible summary line when secrets were redacted, else nil.
+        let redactionNote: String?
+    }
+
     static func jpeg(
-        of window: SCWindow, maxSide: Double = longestSide, quality: Double = 0.8
-    ) async throws -> Data {
+        of window: SCWindow, quality: Double = 0.8
+    ) async throws -> Capture {
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let configuration = SCStreamConfiguration()
-        let scale = min(1, maxSide / max(window.frame.width, window.frame.height))
-        configuration.width = max(1, Int(window.frame.width * scale))
-        configuration.height = max(1, Int(window.frame.height * scale))
+        // Capture at native display pixels (2x on Retina) and deliver that
+        // full resolution: agents can downscale for their model if needed,
+        // while OCR gets glyphs large enough to read opaque random tokens.
+        let scale = max(1, CGFloat(filter.pointPixelScale))
+        configuration.width = max(1, Int((window.frame.width * scale).rounded()))
+        configuration.height = max(1, Int((window.frame.height * scale).rounded()))
         configuration.showsCursor = false
         let image = try await SCScreenshotManager.captureImage(
             contentFilter: filter, configuration: configuration)
-        return try encodeJPEG(image, quality: quality)
+        return try await redactAndEncode(image, quality: quality)
     }
 
     /// A screenshot of the main display, with the real pointer hidden.
-    static func mainDisplayJPEG(
-        maxSide: Double = longestSide, quality: Double = 0.8
-    ) async throws -> Data {
+    static func mainDisplayJPEG(quality: Double = 0.8) async throws -> Capture {
         let content = try await SCShareableContent.excludingDesktopWindows(
             true, onScreenWindowsOnly: true)
         let mainID = CGMainDisplayID()
@@ -66,15 +72,27 @@ enum WindowCapture {
         }
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let configuration = SCStreamConfiguration()
-        let pixelWidth = Double(CGDisplayPixelsWide(mainID))
-        let pixelHeight = Double(CGDisplayPixelsHigh(mainID))
-        let scale = min(1, maxSide / max(pixelWidth, pixelHeight))
-        configuration.width = max(1, Int(pixelWidth * scale))
-        configuration.height = max(1, Int(pixelHeight * scale))
+        let scale = max(1, CGFloat(filter.pointPixelScale))
+        configuration.width = max(1, Int((display.frame.width * scale).rounded()))
+        configuration.height = max(1, Int((display.frame.height * scale).rounded()))
         configuration.showsCursor = false
         let image = try await SCScreenshotManager.captureImage(
             contentFilter: filter, configuration: configuration)
-        return try encodeJPEG(image, quality: quality)
+        return try await redactAndEncode(image, quality: quality)
+    }
+
+    /// OCR-scans the capture, paints over any detected secrets, then encodes
+    /// the (possibly redacted) image. Vision's request is synchronous and
+    /// takes ~100 ms warm, so it runs off the main actor.
+    private static func redactAndEncode(
+        _ image: CGImage, quality: Double
+    ) async throws -> Capture {
+        let outcome = await Task.detached(priority: .userInitiated) {
+            ScreenshotRedactor.redact(in: image)
+        }.value
+        return Capture(
+            jpeg: try encodeJPEG(outcome.image, quality: quality),
+            redactionNote: outcome.note)
     }
 
     private static func encodeJPEG(_ image: CGImage, quality: Double) throws -> Data {

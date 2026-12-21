@@ -21,24 +21,31 @@ struct SecretScanResult: Sendable {
 enum SecretScanner {
     private struct Compiled {
         let label: String
+        let category: RedactionCategory
         let regex: NSRegularExpression
         let keywords: [String]
         let minEntropy: Double?
     }
 
-    private struct Hit {
-        var range: NSRange
+    struct Hit {
+        let range: NSRange
         let label: String
     }
 
-    private static let compiled: [Compiled] = SecretPatterns.sources.compactMap { source in
-        var options: NSRegularExpression.Options = [.anchorsMatchLines]
-        if source.caseInsensitive { options.insert(.caseInsensitive) }
-        guard let regex = try? NSRegularExpression(pattern: source.regex, options: options) else {
-            return nil  // SecretPatternsGen validates these; belt and braces.
+    private static let compiled: [Compiled] =
+        (SecretPatterns.sources + OwnSecretPatterns.sources).compactMap { source in
+            var options: NSRegularExpression.Options = [.anchorsMatchLines]
+            if source.caseInsensitive { options.insert(.caseInsensitive) }
+            guard let regex = try? NSRegularExpression(pattern: source.regex, options: options) else {
+                return nil  // SecretPatternsGen validates these; belt and braces.
+            }
+            return Compiled(
+                label: source.label,
+                category: .forRuleID(source.id),
+                regex: regex,
+                keywords: source.keywords,
+                minEntropy: source.minEntropy)
         }
-        return Compiled(label: source.label, regex: regex, keywords: source.keywords, minEntropy: source.minEntropy)
-    }
 
     // A run of 13-19 digits, optionally grouped with spaces or dashes, not
     // embedded in a longer digit run. Only a candidate; the brand and Luhn
@@ -54,39 +61,91 @@ enum SecretScanner {
         pattern: "(?<![A-Za-z0-9_-])syn_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])")
 
     static func scan(_ text: String) -> SecretScanResult {
-        guard !text.isEmpty else { return SecretScanResult(text: text, labels: []) }
+        let merged = mergedHits(in: text)
+        guard !merged.isEmpty else { return SecretScanResult(text: text, labels: []) }
+        let masked = mask(hits: merged, in: text as NSString)
+        return SecretScanResult(text: masked.text, labels: masked.labels)
+    }
+
+    /// The raw secret hits in `text` — merged, ordered, with their character
+    /// ranges — for callers that need positions instead of masked text
+    /// (see `ScreenshotRedactor`).
+    static func mergedHits(in text: String) -> [Hit] {
+        mergedHits(in: text, configuration: RedactionRulesStore.shared.snapshot())
+    }
+
+    static func mergedHits(in text: String, configuration: RedactionConfiguration) -> [Hit] {
+        guard !text.isEmpty else { return [] }
         let ns = text as NSString
         let fullRange = NSRange(location: 0, length: ns.length)
         var hits: [Hit] = []
 
-        // GitLeaks rules, with the upstream keyword pre-filter so most rules
-        // are skipped without touching the regex engine.
+        // GitLeaks + own rules, with the upstream keyword pre-filter so most
+        // rules are skipped without touching the regex engine.
         let lowercased = text.lowercased()
         for pattern in compiled {
+            if configuration.disabledCategories.contains(pattern.category) { continue }
             if !pattern.keywords.isEmpty, !pattern.keywords.contains(where: lowercased.contains) {
                 continue
             }
             for match in pattern.regex.matches(in: text, options: [], range: fullRange) {
+                // GitLeaks semantics: the secret is capture group 1 when the
+                // rule has one (the match may carry keyword context around
+                // it), the whole match otherwise. Entropy is scored on the
+                // secret; redaction covers only the secret.
+                var secretRange = match.range
+                if match.numberOfRanges > 1, match.range(at: 1).location != NSNotFound {
+                    secretRange = match.range(at: 1)
+                }
                 if let minEntropy = pattern.minEntropy {
-                    // GitLeaks scores the secret itself: capture group 1 when the
-                    // rule has one, the whole match otherwise.
-                    var secretRange = match.range
-                    if match.numberOfRanges > 1, match.range(at: 1).location != NSNotFound {
-                        secretRange = match.range(at: 1)
-                    }
                     guard shannonEntropy(of: ns.substring(with: secretRange)) >= minEntropy else { continue }
                 }
-                hits.append(Hit(range: match.range, label: pattern.label))
+                hits.append(Hit(range: secretRange, label: pattern.label))
             }
         }
 
-        scanCards(in: ns, hits: &hits)
-        scanSSNs(in: ns, hits: &hits)
-        scanSyntheticKeys(in: ns, hits: &hits)
-        guard !hits.isEmpty else { return SecretScanResult(text: text, labels: []) }
+        // User-defined regex rules from the Redaction tab. Capture group 1 is
+        // the secret when present; otherwise the whole match is covered.
+        for rule in configuration.customRules {
+            for match in rule.regex.matches(in: text, options: [], range: fullRange) {
+                var secretRange = match.range
+                if match.numberOfRanges > 1, match.range(at: 1).location != NSNotFound {
+                    secretRange = match.range(at: 1)
+                }
+                guard secretRange.location != NSNotFound, secretRange.length > 0 else { continue }
+                hits.append(Hit(range: secretRange, label: rule.label))
+            }
+        }
 
-        let masked = mask(hits: hits, in: ns)
-        return SecretScanResult(text: masked.text, labels: masked.labels)
+        if !configuration.disabledCategories.contains(.paymentCards) {
+            scanCards(in: ns, hits: &hits)
+        }
+        if !configuration.disabledCategories.contains(.ssn) {
+            scanSSNs(in: ns, hits: &hits)
+        }
+        if !configuration.disabledCategories.contains(.apiKeys) {
+            scanSyntheticKeys(in: ns, hits: &hits)
+        }
+        guard !hits.isEmpty else { return [] }
+
+        // Merge overlapping matches (rules can hit the same text).
+        let sorted = hits.sorted {
+            $0.range.location != $1.range.location
+                ? $0.range.location < $1.range.location
+                : $0.range.length > $1.range.length
+        }
+        var merged: [Hit] = []
+        for hit in sorted {
+            if var last = merged.last, NSMaxRange(last.range) > hit.range.location {
+                if NSMaxRange(hit.range) > NSMaxRange(last.range) {
+                    last = hit
+                    merged[merged.count - 1] = last
+                }
+                continue
+            }
+            merged.append(hit)
+        }
+        return merged
     }
 
     private static func scanCards(in ns: NSString, hits: inout [Hit]) {
@@ -116,26 +175,9 @@ enum SecretScanner {
         }
     }
 
-    /// Merge overlapping matches (rules can hit the same text) and replace each
-    /// kept span with a `[hidden: label]` placeholder. Summary line at the end.
-    private static func mask(hits: [Hit], in ns: NSString) -> (text: String, labels: [String]) {
-        let sorted = hits.sorted {
-            $0.range.location != $1.range.location
-                ? $0.range.location < $1.range.location
-                : $0.range.length > $1.range.length
-        }
-        var merged: [Hit] = []
-        for hit in sorted {
-            if var last = merged.last, NSMaxRange(last.range) > hit.range.location {
-                if NSMaxRange(hit.range) > NSMaxRange(last.range) {
-                    last = hit
-                    merged[merged.count - 1] = last
-                }
-                continue
-            }
-            merged.append(hit)
-        }
-
+    /// Replace each merged hit span with a `[hidden: label]` placeholder.
+    /// Summary line at the end.
+    private static func mask(hits merged: [Hit], in ns: NSString) -> (text: String, labels: [String]) {
         let mutable = NSMutableString(string: ns as String)
         for hit in merged.reversed() {
             mutable.replaceCharacters(in: hit.range, with: "[hidden: \(hit.label)]")

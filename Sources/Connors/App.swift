@@ -49,10 +49,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         control.startMonitoring()
         restartServer(port: control.port)
 
+        // Vision's OCR model takes seconds to load on first use; warm it in
+        // the background so the first screenshot's secret scan is already warm.
+        DispatchQueue.global(qos: .utility).async { ScreenshotRedactor.warmUp() }
+
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.control.refreshPermissions()
+                self?.control.refreshLaunchAtLoginStatus()
                 self?.updateStatusItem()
             }
             .store(in: &cancellables)
@@ -61,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.control.refreshPermissions()
+                self.control.expireStaleGrants()
                 self.updateStatusItem()
                 await self.control.refreshClients()
             }
@@ -176,7 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             guard generation == serverGeneration else { return }
             self.gateway = nil
-            control.setServerStatus(.failed(Self.friendlyServerError(error, port: port)), port: port)
+            control.setServerStatus(
+                .failed(Self.friendlyServerError(error, port: port)), port: port)
         }
     }
 

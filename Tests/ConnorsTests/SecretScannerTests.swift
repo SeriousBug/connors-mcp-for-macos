@@ -146,6 +146,107 @@ private func fixtureSecret(_ pieces: String...) -> String {
     #expect(result.text.contains("aws access token x2"))
 }
 
+@Test func genericApiKeyRuleIsDisabled() {
+    // The loose upstream rule redacts placeholders and ordinary config text.
+    let text = "api_key: REPLACE_ME_WITH_YOUR_KEY"
+    #expect(SecretScanner.mergedHits(in: text).isEmpty)
+}
+
+@Test func webhookSigningSecretIsRedacted() {
+    let text = "Webhook signing secret: "
+        + fixtureSecret("whsec_", "ad17668a1e01826865546f2378fed7e4")
+    let hits = SecretScanner.mergedHits(in: text)
+    #expect(hits.count == 1)
+    #expect(hits.first?.label == "webhook signing secret")
+    #expect(hits.first?.range == NSRange(location: 24, length: 38))
+
+    #expect(!SecretScanner.scan("Text field: whsec_short").hasSecrets)
+}
+
+@Test func ownRulesMatchAndCompile() {
+    let positives: [(String, String)] = [
+        (fixtureSecret("whsec_", "ad17668a1e01826865546f2378fed7e4"), "webhook signing secret"),
+        (fixtureSecret("https://discord.com/api/webhooks/", "123456789012345678/LMlxlctBUDneW8gdV_JfPddQDFg-IZGRgEvhZpT7B5e5MOmOW7jm7Dd3RtyUtNVtSEVf"), "discord webhook url"),
+        (fixtureSecret("cfut_", "MuBXBI6dGjLpwgTHwTcxPS6Ss5eubqjq7Crisn5cb19fe22f"), "cloudflare api token"),
+        (fixtureSecret("sbp_", "53e27b346c126d8a7fd0d0ba9894d373f0a24d73"), "supabase personal access token"),
+        (fixtureSecret("sb_secret_", "oEaLLgmK-bCZPKogoC-CLn_61mNPxLe"), "supabase secret key"),
+        (fixtureSecret("dckr_pat_", "KHdUavIb4OzWWmPm_3Wohl7LAM_"), "docker hub personal access token"),
+        (fixtureSecret("vcp_", "HsOxmGmOnxNs7dFt22bzJzkeTEPpe1JpskQHV7xuyVkW3vIhUJcO7TIX"), "vercel access token"),
+        (fixtureSecret("gsk_", "lXnIp9iMkNzsrr0qihQL2azJgcoyeKTmg1ty71oCp3fNdW4eOZST"), "groq api key"),
+        (fixtureSecret("xai-", "YDfXfRcGPVtolEu4tKd0UfA9REbGQJb2mbKiLBEqfvjnZbsA1K13qKCgWXL2WVHxhnlyRd6QoHX2RfBd"), "xai api key"),
+        (fixtureSecret("nfp_", "QB5Zqr76yWENXh4GHRvGJdnTCWz2x2vnnpmU"), "netlify access token"),
+        (fixtureSecret("dp.st.dev.", "a93oDhOMMRyVDtnm8csACxiQksFMRN8qLvL4wyJNeEn6"), "doppler service token"),
+    ]
+    for source in OwnSecretPatterns.sources {
+        var options: NSRegularExpression.Options = [.anchorsMatchLines]
+        if source.caseInsensitive { options.insert(.caseInsensitive) }
+        #expect((try? NSRegularExpression(pattern: source.regex, options: options)) != nil)
+    }
+    for (token, label) in positives {
+        let hits = SecretScanner.mergedHits(in: "value: \(token)")
+        #expect(hits.count == 1, "expected one hit for \(token)")
+        #expect(hits.first?.label == label, "wrong label for \(token)")
+    }
+    // Non-secret lookalikes and short fragments stay untouched.
+    for text in [
+        fixtureSecret("sk_live_", "5zQR76YwenxH4ghrVgjDNtcw"),
+        fixtureSecret("pk_live_", "51H9xK2eZvKYlo2C"),
+        fixtureSecret("whsec_", "00000000000000000000000000000000"),
+        "whsec_short",
+        "sbp_publishable",
+        "vcp_tooshort",
+    ] {
+        #expect(!SecretScanner.mergedHits(in: text).contains { $0.label == "webhook signing secret" || $0.label == "vercel access token" }, "\(text) should not match own rules")
+    }
+}
+
+@Test func redactionCategoriesCanBeDisabled() {
+    let text = """
+        AKIAIOSFODNN7EXAMPLE
+        4111 1111 1111 1111
+        123-45-6789
+        \(fixtureSecret("whsec_", "ad17668a1e01826865546f2378fed7e4"))
+        """
+
+    let noCards = RedactionConfiguration(disabledCategories: [.paymentCards])
+    #expect(SecretScanner.mergedHits(in: text, configuration: noCards).map(\.label)
+        .contains("credit card number (Visa)") == false)
+    #expect(SecretScanner.mergedHits(in: text, configuration: noCards).count == 3)
+
+    let noAPI = RedactionConfiguration(disabledCategories: [.apiKeys])
+    #expect(SecretScanner.mergedHits(in: text, configuration: noAPI).map(\.label)
+        .contains("aws access token") == false)
+
+    let noSSN = RedactionConfiguration(disabledCategories: [.ssn])
+    #expect(SecretScanner.mergedHits(in: text, configuration: noSSN).map(\.label)
+        .contains("US social security number") == false)
+
+    let noWebhooks = RedactionConfiguration(disabledCategories: [.webhookSecrets])
+    #expect(SecretScanner.mergedHits(in: text, configuration: noWebhooks).map(\.label)
+        .contains("webhook signing secret") == false)
+}
+
+@Test func customRegexRulesUseCaptureGroupOne() {
+    let compiled = RedactionConfiguration.compileCustomRules(
+        """
+        # custom ticket ids
+        ticket-([0-9]{4})
+        internal-[a-z]{2}[0-9]{3}
+        [
+        """)
+    #expect(compiled.rules.count == 2)
+    #expect(compiled.error?.contains("Line 4") == true)
+
+    let config = RedactionConfiguration(customRules: compiled.rules)
+    let hits = SecretScanner.mergedHits(
+        in: "ticket-4821 and internal-ab123", configuration: config)
+    #expect(hits.map(\.label) == ["custom rule", "custom rule"])
+    #expect(hits.map(\.range) == [
+        NSRange(location: 7, length: 4),
+        NSRange(location: 16, length: 14),
+    ])
+}
+
 @Test func shannonEntropyMatchesKnownValues() {
     #expect(SecretScanner.shannonEntropy(of: "") == 0)
     #expect(SecretScanner.shannonEntropy(of: "aaaa") == 0)

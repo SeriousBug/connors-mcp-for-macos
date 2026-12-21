@@ -32,6 +32,13 @@ emitted.
   re-implemented natively in `Sources/Connors/SecretScanner.swift` from public domain
   knowledge of the formats rather than ported from Earlybird's rule files.
 
+## Deliberate rule exclusions
+
+- **`generic-api-key`** is skipped by `SecretPatternsGen`. Its loose
+  `key: value`-style pattern redacts obvious placeholders such as
+  `api_key: REPLACE_ME_WITH_YOUR_KEY`, so it is off by default; users who want
+  it can add a narrower custom regex in the app's Redaction tab.
+
 ## Updating GitLeaks rules
 
 1. Replace `gitleaks.toml` with the file from current GitLeaks `master` and update the

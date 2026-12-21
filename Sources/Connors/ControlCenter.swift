@@ -3,6 +3,7 @@ import ApplicationServices
 import Combine
 import CoreGraphics
 import ScreenCaptureKit
+import ServiceManagement
 
 struct ClientIdentity: Sendable {
     let clientID: String
@@ -40,6 +41,14 @@ final class ControlCenter: ObservableObject {
     @Published private(set) var actionDelay: Double = SettingsKey.defaultActionDelay
     @Published private(set) var port: Int = SettingsKey.defaultPort
     @Published private(set) var emergencyShortcut: EmergencyShortcut = .defaultShortcut
+    @Published private(set) var disabledRedactionCategories: Set<RedactionCategory> = []
+    @Published private(set) var customRedactionRulesText: String = ""
+    @Published private(set) var customRedactionRulesError: String?
+    @Published private(set) var customRedactionRuleCount: Int = 0
+    @Published private(set) var appAccessTimeout: AppAccessTimeout = .defaultValue
+    @Published private(set) var launchAtLoginEnabled = false
+    @Published private(set) var launchAtLoginNeedsApproval = false
+    @Published private(set) var launchAtLoginError: String?
 
     var onNeedsAttention: (() -> Void)?
 
@@ -100,6 +109,22 @@ final class ControlCenter: ObservableObject {
         {
             emergencyShortcut = decoded
         }
+        let disabledRedaction = Set(
+            (defaults.stringArray(forKey: SettingsKey.disabledRedactionCategories) ?? [])
+                .compactMap(RedactionCategory.init(rawValue:)))
+        disabledRedactionCategories = disabledRedaction
+        let customRules = defaults.string(forKey: SettingsKey.customRedactionRules) ?? ""
+        customRedactionRulesText = customRules
+        let applied = RedactionRulesStore.shared.apply(
+            disabledCategories: disabledRedaction, customRulesText: customRules)
+        customRedactionRulesError = applied.error
+        customRedactionRuleCount = applied.customRuleCount
+        if let savedTimeout = defaults.object(forKey: SettingsKey.appAccessTimeout) as? Int,
+            let timeout = AppAccessTimeout(rawValue: savedTimeout)
+        {
+            appAccessTimeout = timeout
+        }
+        refreshLaunchAtLoginStatus()
         overlay.setStopShortcut(emergencyShortcut.displayString)
         inputMonitor = InputMonitor(
             shortcut: emergencyShortcut,
@@ -133,6 +158,89 @@ final class ControlCenter: ObservableObject {
         if let data = try? JSONEncoder().encode(shortcut) {
             UserDefaults.standard.set(data, forKey: SettingsKey.emergencyShortcut)
         }
+    }
+
+    // MARK: App access timeout & launch at login
+
+    func setAppAccessTimeout(_ timeout: AppAccessTimeout) {
+        appAccessTimeout = timeout
+        UserDefaults.standard.set(timeout.rawValue, forKey: SettingsKey.appAccessTimeout)
+        expireStaleGrants()
+    }
+
+    /// Revokes grants that have not been used within the configured timeout.
+    /// Called on every tool use, when the setting changes, and once a second
+    /// from the app's refresh timer.
+    func expireStaleGrants(now: Date = Date()) {
+        let expired = grants.filter { $0.isExpired(at: now, timeout: appAccessTimeout) }
+        for grant in expired {
+            removeGrant(id: grant.id)
+            record(
+                clientName: "You", tool: "app_access", appName: grant.appName,
+                summary:
+                    "Revoked \(grant.clientName)'s access to \(grant.appName) after inactivity",
+                outcome: .info)
+        }
+    }
+
+    func refreshLaunchAtLoginStatus() {
+        let status = SMAppService.mainApp.status
+        launchAtLoginEnabled = status == .enabled || status == .requiresApproval
+        launchAtLoginNeedsApproval = status == .requiresApproval
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            launchAtLoginError = nil
+        } catch {
+            launchAtLoginError =
+                "Could not \(enabled ? "enable" : "disable") launch at login: \(error.localizedDescription)"
+        }
+        refreshLaunchAtLoginStatus()
+    }
+
+    // MARK: Redaction settings
+
+    func isRedactionCategoryEnabled(_ category: RedactionCategory) -> Bool {
+        !disabledRedactionCategories.contains(category)
+    }
+
+    func setRedactionCategory(_ category: RedactionCategory, enabled: Bool) {
+        if enabled {
+            disabledRedactionCategories.remove(category)
+        } else {
+            disabledRedactionCategories.insert(category)
+        }
+        UserDefaults.standard.set(
+            disabledRedactionCategories.map(\.rawValue).sorted(),
+            forKey: SettingsKey.disabledRedactionCategories)
+        applyRedactionConfiguration()
+    }
+
+    func updateCustomRedactionRules(_ text: String) {
+        customRedactionRulesText = text
+        UserDefaults.standard.set(text, forKey: SettingsKey.customRedactionRules)
+        applyRedactionConfiguration()
+    }
+
+    func resetRedactionSettings() {
+        disabledRedactionCategories = []
+        customRedactionRulesText = ""
+        UserDefaults.standard.removeObject(forKey: SettingsKey.disabledRedactionCategories)
+        UserDefaults.standard.removeObject(forKey: SettingsKey.customRedactionRules)
+        applyRedactionConfiguration()
+    }
+
+    private func applyRedactionConfiguration() {
+        let applied = RedactionRulesStore.shared.apply(
+            disabledCategories: disabledRedactionCategories, customRulesText: customRedactionRulesText)
+        customRedactionRulesError = applied.error
+        customRedactionRuleCount = applied.customRuleCount
     }
 
     func startMonitoring() {
@@ -268,6 +376,14 @@ final class ControlCenter: ObservableObject {
 
     func revokeGrant(id: String) {
         guard let grant = grants.first(where: { $0.id == id }) else { return }
+        removeGrant(id: id)
+        record(
+            clientName: "You", tool: "app_access", appName: grant.appName,
+            summary: "Revoked \(grant.clientName)'s access to \(grant.appName)", outcome: .info)
+    }
+
+    private func removeGrant(id: String) {
+        guard let grant = grants.first(where: { $0.id == id }) else { return }
         grants.removeAll { $0.id == id }
         let remaining = grants.contains { $0.clientID == grant.clientID }
         if !remaining {
@@ -276,9 +392,6 @@ final class ControlCenter: ObservableObject {
                 overlay.hide(chat: overlayID)
             }
         }
-        record(
-            clientName: "You", tool: "app_access", appName: grant.appName,
-            summary: "Revoked \(grant.clientName)'s access to \(grant.appName)", outcome: .info)
     }
 
     func revokeAllGrants() {
@@ -529,13 +642,16 @@ final class ControlCenter: ObservableObject {
                 identity: identity, app: app, target: target, label: "Taking a screenshot",
                 windows: screenshotWindows)
             do {
-                let image = try await WindowCapture.jpeg(of: window)
+                let capture = try await WindowCapture.jpeg(of: window)
                 touchApp(
                     identity: identity, app: app, target: target, label: "Taking a screenshot",
                     windows: screenshotWindows)
-                return ControlResult(
-                    text: "A screenshot of the window \"\(window.title ?? "")\" of \(target.appName).",
-                    imageJPEG: image)
+                var text =
+                    "A screenshot of the window \"\(window.title ?? "")\" of \(target.appName)."
+                if let note = capture.redactionNote {
+                    text += " \(note)"
+                }
+                return ControlResult(text: text, imageJPEG: capture.jpeg)
             } catch {
                 throw ControlError.failed(
                     "Could not capture the window: \(error.localizedDescription)")
@@ -786,11 +902,13 @@ final class ControlCenter: ObservableObject {
             try requireActiveTakeover(identity)
             try require(.screenRecording, purpose: "take a screenshot of the screen")
             do {
-                let image = try await WindowCapture.mainDisplayJPEG()
-                return ControlResult(
-                    text:
-                        "A screenshot of the main display (\(Int(CGDisplayPixelsWide(CGMainDisplayID())))x\(Int(CGDisplayPixelsHigh(CGMainDisplayID()))) pixels) with the real pointer hidden.",
-                    imageJPEG: image)
+                let capture = try await WindowCapture.mainDisplayJPEG()
+                var text =
+                    "A screenshot of the main display (\(Int(CGDisplayPixelsWide(CGMainDisplayID())))x\(Int(CGDisplayPixelsHigh(CGMainDisplayID()))) pixels) with the real pointer hidden."
+                if let note = capture.redactionNote {
+                    text += " \(note)"
+                }
+                return ControlResult(text: text, imageJPEG: capture.jpeg)
             } catch {
                 throw ControlError.failed(
                     "Could not capture the screen: \(error.localizedDescription)")
@@ -1051,10 +1169,15 @@ final class ControlCenter: ObservableObject {
         windowFrames: [CGRect], actionHint: String?
     ) async throws -> AppGrant {
         try checkNotEmergency()
-        if let existing = grants.first(where: {
+        expireStaleGrants()
+        if let index = grants.firstIndex(where: {
             $0.clientID == identity.clientID && $0.bundleID == bundleID
         }) {
-            return existing
+            let now = Date()
+            var updated = grants[index]
+            updated.lastUsedAt = now
+            grants[index] = updated
+            return updated
         }
         let key = "\(identity.clientID)|\(bundleID)"
         if let pending = appConsentInFlight[key] {
@@ -1082,9 +1205,10 @@ final class ControlCenter: ObservableObject {
         if emergencyStopped { throw ControlError.emergencyStopped }
         if serverStopped { throw ControlError.serverStopped }
         guard approved else { throw ControlError.deniedApp(appName) }
+        let now = Date()
         let grant = AppGrant(
             clientID: identity.clientID, clientName: identity.clientName, bundleID: bundleID,
-            appName: appName, grantedAt: Date())
+            appName: appName, grantedAt: now, lastUsedAt: now)
         grants.append(grant)
         grants.sort { $0.grantedAt > $1.grantedAt }
         return grant
