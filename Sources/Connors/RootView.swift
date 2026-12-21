@@ -1369,19 +1369,30 @@ struct SettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(AppLicenses.entries.enumerated()), id: \.element.id) { index, entry in
                 DisclosureGroup {
-                    ScrollView {
-                        Text(entry.text)
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let url = entry.url {
+                            Link(destination: url) {
+                                Label(url.absoluteString, systemImage: "globe")
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            .help("Open \(url.absoluteString)")
+                        }
+                        ScrollView {
+                            Text(entry.text)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(10)
+                        }
+                        .frame(maxHeight: 220)
+                        .background(
+                            Color.primary.opacity(0.04),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
-                    .frame(maxHeight: 220)
-                    .background(
-                        Color.primary.opacity(0.04),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(entry.name)
                                 .font(.system(size: 13, weight: .semibold))
@@ -1392,6 +1403,16 @@ struct SettingsView: View {
                             }
                         }
                         Spacer(minLength: 12)
+                        if let url = entry.url {
+                            Link(destination: url) {
+                                Image(systemName: "arrow.up.right.square")
+                                    .font(.system(size: 12, weight: .medium))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .help("Open \(entry.name) website")
+                            .accessibilityLabel("Open \(entry.name) website")
+                        }
                         Text(entry.license)
                             .font(.caption)
                             .foregroundStyle(.secondary)

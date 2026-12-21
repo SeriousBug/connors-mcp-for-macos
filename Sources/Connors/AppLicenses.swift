@@ -7,6 +7,7 @@ struct AppLicenseEntry: Identifiable, Sendable {
     let id: String
     let name: String
     let detail: String?
+    let url: URL?
     let license: String
     let text: String
 }
@@ -15,8 +16,9 @@ enum AppLicenses {
     static let entries: [AppLicenseEntry] = [
         AppLicenseEntry(
             id: "connor-s-mcp-for-macos",
-            name: "Connor's MCP for MacOS",
+            name: "Connor's MCP for MacOS (This App)",
             detail: "0.1.0 · Copyright © 2026 Kaan Barmore-Genc",
+            url: URL(string: AppInfo.websiteURL),
             license: "MIT",
             text: #"""
 MIT License
@@ -46,6 +48,7 @@ SOFTWARE.
             id: "gitleaks-secret-detection-rules",
             name: "GitLeaks secret detection rules",
             detail: "Vendored rule configuration · Copyright © 2019 Zachary Rice",
+            url: URL(string: "https://github.com/gitleaks/gitleaks"),
             license: "MIT",
             text: #"""
 MIT License
@@ -77,6 +80,7 @@ Rule configuration sourced from the GitLeaks project: https://github.com/gitleak
             id: "sparkle",
             name: "Sparkle",
             detail: "2.11.0 · Auto-update framework",
+            url: URL(string: "https://github.com/sparkle-project/Sparkle"),
             license: "MIT",
             text: #"""
 Copyright (c) 2006-2013 Andy Matuschak.
@@ -219,6 +223,7 @@ POSSIBILITY OF SUCH DAMAGE.
             id: "model-context-protocol-swift-sdk",
             name: "Model Context Protocol Swift SDK",
             detail: "1.0.0 · MCP protocol implementation",
+            url: URL(string: "https://github.com/modelcontextprotocol/swift-sdk"),
             license: "Apache-2.0 / MIT / CC-BY-4.0",
             text: #"""
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
@@ -443,6 +448,7 @@ the full license text.
             id: "swiftnio",
             name: "SwiftNIO",
             detail: "2.106.1 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-nio"),
             license: "Apache-2.0",
             text: #"""
 Apache License
@@ -761,6 +767,7 @@ This product contains a derivation of "TokenBucket.swift" from Swift Package Man
             id: "swiftlog",
             name: "SwiftLog",
             detail: "1.18.0 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-log"),
             license: "Apache-2.0",
             text: #"""
 Apache License
@@ -1008,6 +1015,7 @@ scripts from SwiftNIO.
             id: "swiftcrypto",
             name: "SwiftCrypto",
             detail: "5.4.0 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-crypto"),
             license: "Apache-2.0",
             text: #"""
 Apache License
@@ -1263,6 +1271,7 @@ This product contains a derivation of various files from SwiftNIO.
             id: "swiftasn1",
             name: "SwiftASN1",
             detail: "1.8.1 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-asn1"),
             license: "Apache-2.0",
             text: #"""
 Apache License
@@ -1518,6 +1527,7 @@ This product contains derivations of various scripts from Swift OpenAPI Generato
             id: "swift-atomics",
             name: "Swift Atomics",
             detail: "1.3.1 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-atomics"),
             license: "Apache-2.0",
             text: #"""
 Apache License
@@ -1737,6 +1747,7 @@ Apache License
             id: "swift-collections",
             name: "Swift Collections",
             detail: "1.7.8 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-collections"),
             license: "Apache-2.0",
             text: #"""
 Apache License
@@ -1956,6 +1967,7 @@ Apache License
             id: "swift-system",
             name: "Swift System",
             detail: "1.9.1 · Apple Swift package",
+            url: URL(string: "https://github.com/apple/swift-system"),
             license: "Apache-2.0",
             text: #"""
 Apache License
