@@ -28,6 +28,7 @@ jobs:
       NOTARY_PROFILE: ci
       TEAM_ID: 63QQLP356Q
       GITHUB_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
 
     steps:
       - uses: actions/checkout@v7
